@@ -17,6 +17,7 @@ from flask import (
 )
 from werkzeug.wrappers import Response
 
+from app.config import MIN_DISPLAY_PERCENT
 from app.messages import ERR_PREDICTION_UNAVAILABLE
 from app.services.predictor import (
     ModelBundle,
@@ -29,6 +30,15 @@ from app.services.symptoms import InvalidInputError, match_symptoms, parse_sympt
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("main", __name__)
+
+
+@bp.app_template_filter("percent")
+def format_percent(confidence: float) -> str:
+    """Show a 0-1 confidence as a percentage: '62.4%', or '<0.1%' for tiny values."""
+    percent = confidence * 100
+    if percent < MIN_DISPLAY_PERCENT:
+        return f"<{MIN_DISPLAY_PERCENT}%"
+    return f"{percent:.1f}%"
 
 
 def _model_bundle() -> ModelBundle | None:

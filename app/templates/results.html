@@ -4,19 +4,37 @@
 {% block content %}
 <h1>Your results</h1>
 
-<h2>Symptoms used</h2>
-<ul>
-  {% for key in result.symptoms %}
-  <li>{{ key | display_name }}</li>
-  {% endfor %}
-</ul>
+<section aria-labelledby="symptoms-heading">
+  <h2 id="symptoms-heading">Symptoms used</h2>
+  <ul class="chip-list">
+    {% for key in result.symptoms %}
+    <li class="chip chip-static">{{ key | display_name }}</li>
+    {% endfor %}
+  </ul>
+</section>
 
-<h2>Possible conditions</h2>
-<ol>
-  {% for item in result.predictions %}
-  <li>{{ item.condition }}: {{ item.confidence }}</li>
-  {% endfor %}
-</ol>
+{% if result.unrecognized %}
+<div class="alert alert-neutral" role="status">
+  <p>We did not recognise: {{ result.unrecognized | map("replace", "_", " ") | join(", ") }}. These were not used.</p>
+</div>
+{% endif %}
 
-<p><a href="{{ url_for('main.index') }}">Check again</a></p>
+<section class="card" aria-labelledby="conditions-heading">
+  <h2 id="conditions-heading">Possible conditions</h2>
+  <ol class="conditions">
+    {% for item in result.predictions %}
+    <li class="condition{% if loop.first %} condition-top{% endif %}">
+      <div class="condition-head">
+        <span class="condition-name">{{ item.condition }}</span>
+        <span class="condition-percent">{{ item.confidence | percent }}</span>
+      </div>
+      <progress class="bar" value="{{ (item.confidence * 100) | round(1) }}" max="100"
+                aria-label="{{ item.condition }}, {{ item.confidence | percent }}"></progress>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="hint">Confidence is the model's relative score on practice data. It is not a diagnosis.</p>
+</section>
+
+<p><a class="btn btn-secondary" href="{{ url_for('main.index') }}">Check again</a></p>
 {% endblock %}
