@@ -318,7 +318,7 @@ Development tools (`requirements-dev.txt`): pytest 9.2.0 and ruff 0.17.6.
 
 ## AI usage
 
-I (the repository owner) built this project with **Claude Code (Claude Sonnet 5.5)**, an AI coding assistant, working phase by phase from the documents in `docs/`. The assistant wrote nearly all of the code, tests and documentation, including this README. The table is taken from the AI usage log in [docs/Memory.md](docs/Memory.md).
+I (the repository owner) built this project with **Claude Code (Claude Sonnet 5.5)**, an AI coding assistant, working phase by phase from the documents in `docs/`. The assistant wrote nearly all of the code, tests and documentation, including this README. Claude Code also performed the git operations: it made the commits, created the phase tags and rewrote the commit author name before the first push. The table is taken from the AI usage log in [docs/Memory.md](docs/Memory.md).
 
 | Phase | What the AI wrote | What I decided, approved or asked for |
 |---|---|---|
