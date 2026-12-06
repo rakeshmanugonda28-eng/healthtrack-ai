@@ -5,10 +5,12 @@ No business logic lives here; parsing and prediction are in app/services/.
 
 import logging
 from dataclasses import asdict
+from datetime import datetime, timezone
 
 from flask import (
     Blueprint,
     current_app,
+    flash,
     redirect,
     render_template,
     request,
@@ -18,7 +20,12 @@ from flask import (
 from werkzeug.wrappers import Response
 
 from app.config import MAX_DISPLAY_PERCENT, MIN_DISPLAY_PERCENT
-from app.messages import ERR_PREDICTION_UNAVAILABLE
+from app.db import StorageError, list_results, save_result
+from app.messages import (
+    ERR_NOTHING_TO_SAVE,
+    ERR_PREDICTION_UNAVAILABLE,
+    ERR_SAVE_FAILED,
+)
 from app.services.predictor import (
     ModelBundle,
     NoRecognizedSymptomsError,
@@ -41,6 +48,14 @@ def format_percent(confidence: float) -> str:
     if percent > MAX_DISPLAY_PERCENT:
         return f">{MAX_DISPLAY_PERCENT}%"
     return f"{percent:.1f}%"
+
+
+@bp.app_template_filter("timestamp")
+def format_timestamp(created_at: str) -> str:
+    """Show stored ISO 8601 text as '6 Dec 2026, 19:30 UTC' (Design.md section 10)."""
+    moment = datetime.fromisoformat(created_at).astimezone(timezone.utc)
+    # Built by hand: strftime's day-without-zero flag differs between Windows and Linux.
+    return f"{moment.day} {moment:%b %Y, %H:%M} UTC"
 
 
 def _model_bundle() -> ModelBundle | None:
@@ -121,3 +136,43 @@ def results() -> str | Response:
     if result is None:
         return redirect(url_for("main.index"), code=303)
     return render_template("results.html", result=result)
+
+
+@bp.post("/results/save")
+def save() -> tuple[str, int] | Response:
+    """Save the pending result from the session, then show the saved list.
+
+    Only the session is read: form fields are ignored, so a tampered form cannot
+    change what is stored (Rules.md section 5, item 5).
+    """
+    result = session.get("last_result")
+    if result is None:
+        # flash() carries the message across the redirect to the home page.
+        flash(ERR_NOTHING_TO_SAVE)
+        return redirect(url_for("main.index"), code=303)
+
+    try:
+        row_id = save_result(
+            current_app.config["DATABASE_PATH"],
+            result["symptoms"],
+            result["predictions"],
+        )
+    except StorageError:
+        # db.py has logged the cause. The result stays in the session and on
+        # screen, so the user can simply press Save again.
+        return render_template(
+            "results.html", result=result, error=ERR_SAVE_FAILED
+        ), 500
+
+    # Remove it now: a second Save (double click, back button) finds nothing
+    # pending instead of storing the same result twice.
+    session.pop("last_result")
+    logger.info("Saved result id=%d, symptom_count=%d", row_id, len(result["symptoms"]))
+    return redirect(url_for("main.saved"), code=303)
+
+
+@bp.get("/saved")
+def saved() -> str:
+    """List the saved results, newest first."""
+    entries = list_results(current_app.config["DATABASE_PATH"])
+    return render_template("saved.html", entries=entries)

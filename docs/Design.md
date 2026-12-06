@@ -62,8 +62,8 @@ All text and background pairs must meet **WCAG AA contrast (4.5:1)**. Never use 
 | Page | Contents |
 |---|---|
 | Home `/` | `h1`, short intro sentence, error alert (if any), form card (free-text field, "Common symptoms" checkbox grid, **Check symptoms** button) |
-| Results `/results` | `h1`, "Symptoms used" chips, notice listing unrecognised terms (if any), list of 5 condition rows with percentage + bar, **Save result** button and **Check again** link |
-| Saved `/saved` | `h1`, list of saved-result cards (date, symptom chips, top predictions), friendly empty state: "No saved results yet." |
+| Results `/results` | `h1`, error alert (only if saving failed), "Symptoms used" chips, notice listing unrecognised terms (if any), list of 5 condition rows with percentage + bar, **Save result** button and **Check again** link |
+| Saved `/saved` | `h1`, list of saved-result cards, newest first, at most 50 (each card: the date as its `h2`, read-only symptom chips, and the saved predictions as the same condition rows with bars that the results page uses), friendly empty state: "No saved results yet." with a **Check symptoms** link |
 | Error | Plain message, link back to the home page |
 
 ## 7. Components
@@ -98,11 +98,12 @@ All text and background pairs must meet **WCAG AA contrast (4.5:1)**. Never use 
 - Below: horizontal bar, 10 px tall, rounded, teal fill on a track colour, fill width equal to the confidence. The bar is a native `<progress value="…" max="100">` element, because an inline `style="width: …"` would be blocked by the CSP (`default-src 'self'`) and section 11 forbids inline styles. It has an `aria-label` such as "Common Cold, 62.4%" (or "Common Cold, <0.1%" or "Common Cold, >99.9%"). The number is always visible. The bar itself still uses the real confidence.
 - Rows sorted by confidence, highest first. The top row may be slightly emphasised (bolder name).
 - Caption under the list: "Confidence is the model's relative score on practice data. It is not a diagnosis."
+- The rows are one shared template macro (`_conditions.html`), used by the results page and by every saved card, so the two cannot drift apart.
 
 **Symptom chip (read-only)**
 - Small pill, light grey background, used for "Symptoms used" and in saved cards.
 
-**Flash/info message** (for example, nothing to save): same shape as the alert but neutral colours, `role="status"`.
+**Flash/info message** (for example, nothing to save): same shape as the alert but neutral colours, `role="status"`. It is Flask's `flash()` message, shown at the top of the main area of whichever page the redirect lands on.
 
 ## 8. Responsive guidelines
 

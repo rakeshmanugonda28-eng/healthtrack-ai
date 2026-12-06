@@ -213,13 +213,17 @@ All queries use `?` placeholders. The database file lives at `instance/healthtra
 | GET | `/` | Show the form | 200 | — |
 | POST | `/predict` | Validate → match → predict → store pending result in session → redirect | 303 to `/results` | Form re-rendered: 400 (empty/too long), 422 (none recognised), 503 (model unavailable) |
 | GET | `/results` | Show the pending result from the session | 200 | 303 to `/` if no pending result |
-| POST | `/results/save` | Save the pending result to SQLite | 303 to `/saved` | 303 to `/` with `ERR_NOTHING_TO_SAVE` |
-| GET | `/saved` | List saved results | 200 | — |
+| POST | `/results/save` | Save the pending result to SQLite, then remove it from the session | 303 to `/saved` | 303 to `/` with `ERR_NOTHING_TO_SAVE` (nothing pending); 500 with the results page and `ERR_SAVE_FAILED` (write failed, result kept) |
+| GET | `/saved` | List saved results, newest first | 200 | 500 `error.html` if the database cannot be read |
 | — | 404, 500 | Friendly `error.html`, no internals | — | — |
 
 **Why a session instead of hidden form fields:** the saved snapshot must come from the server's own prediction, never from values a user could edit in the browser. The session is a signed cookie holding the small `last_result` object (symptoms and predictions).
 
 **Why post/redirect/get:** refreshing the results page must not resubmit the form.
+
+**Why `last_result` is removed after a save:** a second Save (a repeated click, the back button) then finds nothing pending and gets `ERR_NOTHING_TO_SAVE` instead of storing the same result twice. The limit of this approach: the session is a cookie, so two requests that are truly simultaneous both carry the old cookie and could both save. Closing that gap would need a server-side token and a unique column; it is not implemented.
+
+**Why `flash()` for `ERR_NOTHING_TO_SAVE`:** the message has to survive the redirect to `/`. Flask's `flash()` keeps it in the session until the next page renders it (in `base.html`, as a neutral `role="status"` message).
 
 There are **no external integrations**. The app makes no network calls at runtime.
 
@@ -233,7 +237,7 @@ There are **no external integrations**. The app makes no network calls at runtim
 4. `predict_conditions(bundle, recognized)` → top 5 `Prediction`s.
 5. Route stores `{symptoms, unrecognized, predictions}` in `session["last_result"]` and redirects to `/results`.
 6. `GET /results` renders `results.html`.
-7. User clicks **Save result** → `POST /results/save` → `db.save_result` → redirect to `/saved`.
+7. User clicks **Save result** → `POST /results/save` → `db.save_result` (values from `session["last_result"]`, never from form fields) → remove `last_result` from the session → redirect to `/saved`.
 
 **Error handling matrix**
 
@@ -243,8 +247,9 @@ There are **no external integrations**. The app makes no network calls at runtim
 | Over the length or count limits | `parse_symptoms` | `ERR_INPUT_TOO_LONG` | 400 | No |
 | Symptoms given, none recognised | `predict_conditions` | `ERR_PREDICTION_UNAVAILABLE` + list of unrecognised terms | 422 | INFO, counts only |
 | Model file missing/corrupt, or unexpected exception | `load_model_bundle` / `predict_conditions` | `ERR_PREDICTION_UNAVAILABLE` | 503 | ERROR with stack trace |
-| Save clicked with nothing pending | `routes.save_result` | `ERR_NOTHING_TO_SAVE` | 303 | No |
-| Database write fails | `db.save_result` | Friendly message, results stay on screen | 500 | ERROR with stack trace |
+| Save clicked with nothing pending (also a repeated click after a successful save) | `routes.save` | `ERR_NOTHING_TO_SAVE`, shown on the home page | 303 | No |
+| Database write fails | `db.save_result` raises `StorageError`; `routes.save` catches it | `ERR_SAVE_FAILED` above the results, which stay on screen; the pending result is kept so Save can be pressed again | 500 | ERROR with stack trace (in `db.py`) |
+| Database read fails (`/saved`) | `db.list_results` raises `StorageError`; its error handler | `ERR_SERVER` on `error.html` | 500 | ERROR with stack trace (in `db.py`) |
 | POST without a valid CSRF token | `CSRFProtect` → `CSRFError` handler | `ERR_CSRF` on `error.html` | 400 | WARNING, no form content |
 | Unknown URL / unhandled error | error handlers | `error.html` | 404 / 500 | ERROR for 500 |
 
@@ -256,6 +261,7 @@ There are **no external integrations**. The app makes no network calls at runtim
 | `ERR_PREDICTION_UNAVAILABLE` | `Unable to predict conditions at this time` |
 | `ERR_INPUT_TOO_LONG` | `Your input is too long. Please list up to 20 short symptoms.` |
 | `ERR_NOTHING_TO_SAVE` | `There is no result to save. Please check your symptoms first.` |
+| `ERR_SAVE_FAILED` | `We could not save your result. Please try again.` |
 | `ERR_PAGE_NOT_FOUND` | `We could not find that page.` |
 | `ERR_SERVER` | `Something went wrong on our side. Please try again.` |
 | `ERR_CSRF` | `Your session expired or the form was not valid. Please try again.` |

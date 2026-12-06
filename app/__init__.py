@@ -8,7 +8,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.exceptions import HTTPException
 
 from app.config import DATABASE_PATH, MODEL_PATH, SECURITY_HEADERS, get_secret_key
-from app.db import init_db
+from app.db import StorageError, init_db
 from app.messages import DISCLAIMER, ERR_CSRF, ERR_PAGE_NOT_FOUND, ERR_SERVER
 from app.routes import bp
 from app.services.predictor import (
@@ -36,12 +36,17 @@ def _error_page(message: str, status: int) -> tuple[str, int]:
 
 
 def _add_error_handlers(app: Flask) -> None:
-    """Map CSRF failures, 404 and 500 to the friendly error page."""
+    """Map CSRF failures, unreadable storage, 404 and 500 to the friendly error page."""
 
     @app.errorhandler(CSRFError)
     def csrf_failed(error: CSRFError) -> tuple[str, int]:
         logger.warning("Rejected a POST: %s", error.description)
         return _error_page(ERR_CSRF, 400)
+
+    @app.errorhandler(StorageError)
+    def storage_failed(error: StorageError) -> tuple[str, int]:
+        # Reading the saved list failed. db.py has already logged the cause.
+        return _error_page(ERR_SERVER, 500)
 
     @app.errorhandler(404)
     def not_found(error: HTTPException) -> tuple[str, int]:

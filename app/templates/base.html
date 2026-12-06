@@ -12,6 +12,7 @@
       <a class="logo" href="{{ url_for('main.index') }}">HealthTrack AI</a>
       <nav aria-label="Main">
         <a href="{{ url_for('main.index') }}"{% if request.endpoint == 'main.index' %} aria-current="page"{% endif %}>Check symptoms</a>
+        <a href="{{ url_for('main.saved') }}"{% if request.endpoint == 'main.saved' %} aria-current="page"{% endif %}>Saved results</a>
       </nav>
     </div>
   </header>
@@ -21,6 +22,12 @@
   </div>
 
   <main class="container">
+    {# Messages that had to survive a redirect, e.g. "nothing to save". #}
+    {% for message in get_flashed_messages() %}
+    <div class="alert alert-neutral" role="status">
+      <p>{{ message }}</p>
+    </div>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
 

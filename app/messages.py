@@ -13,6 +13,7 @@ ERR_INPUT_TOO_LONG = (
     f"Your input is too long. Please list up to {MAX_SYMPTOMS} short symptoms."
 )
 ERR_NOTHING_TO_SAVE = "There is no result to save. Please check your symptoms first."
+ERR_SAVE_FAILED = "We could not save your result. Please try again."
 
 # Text for the friendly error page (error.html); it never shows internals.
 ERR_PAGE_NOT_FOUND = "We could not find that page."

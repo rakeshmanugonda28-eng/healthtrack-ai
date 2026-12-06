@@ -329,6 +329,11 @@ input[aria-invalid="true"] {
   margin-bottom: var(--space-4);
 }
 
+/* In a saved card the symptom chips sit directly above the condition rows. */
+.chip-list + .conditions {
+  margin-top: var(--space-4);
+}
+
 .condition-head {
   display: flex;
   justify-content: space-between;

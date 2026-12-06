@@ -1,0 +1,15 @@
+{# The ranked condition rows, shared by the results page and the saved-result cards. #}
+{% macro condition_list(predictions) %}
+<ol class="conditions">
+  {% for item in predictions %}
+  <li class="condition{% if loop.first %} condition-top{% endif %}">
+    <div class="condition-head">
+      <span class="condition-name">{{ item.condition }}</span>
+      <span class="condition-percent">{{ item.confidence | percent }}</span>
+    </div>
+    <progress class="bar" value="{{ (item.confidence * 100) | round(1) }}" max="100"
+              aria-label="{{ item.condition }}, {{ item.confidence | percent }}"></progress>
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}

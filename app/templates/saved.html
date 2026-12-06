@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_conditions.html" import condition_list %}
+{% block title %}Saved results - HealthTrack AI{% endblock %}
+
+{% block content %}
+<h1>Saved results</h1>
+
+{% for entry in entries %}
+<article class="card" aria-labelledby="saved-{{ entry.id }}">
+  <h2 id="saved-{{ entry.id }}"><time datetime="{{ entry.created_at }}">{{ entry.created_at | timestamp }}</time></h2>
+  <ul class="chip-list" aria-label="Symptoms used">
+    {% for key in entry.symptoms %}
+    <li class="chip chip-static">{{ key | display_name }}</li>
+    {% endfor %}
+  </ul>
+  {{ condition_list(entry.predictions) }}
+</article>
+{% else %}
+<p>No saved results yet.</p>
+<p><a class="btn btn-secondary" href="{{ url_for('main.index') }}">Check symptoms</a></p>
+{% endfor %}
+{% endblock %}
