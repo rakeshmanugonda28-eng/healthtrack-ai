@@ -3,13 +3,25 @@
 import logging
 from typing import Any
 
-from flask import Flask, Response, render_template
+from flask import Flask, Response, render_template, request
 from flask_wtf.csrf import CSRFError, CSRFProtect
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
-from app.config import DATABASE_PATH, MODEL_PATH, SECURITY_HEADERS, get_secret_key
+from app.config import (
+    DATABASE_PATH,
+    MAX_REQUEST_BYTES,
+    MODEL_PATH,
+    SECURITY_HEADERS,
+    get_secret_key,
+)
 from app.db import StorageError, init_db
-from app.messages import DISCLAIMER, ERR_CSRF, ERR_PAGE_NOT_FOUND, ERR_SERVER
+from app.messages import (
+    DISCLAIMER,
+    ERR_CSRF,
+    ERR_INPUT_TOO_LONG,
+    ERR_PAGE_NOT_FOUND,
+    ERR_SERVER,
+)
 from app.routes import bp
 from app.services.predictor import (
     ModelBundle,
@@ -36,7 +48,7 @@ def _error_page(message: str, status: int) -> tuple[str, int]:
 
 
 def _add_error_handlers(app: Flask) -> None:
-    """Map CSRF failures, unreadable storage, 404 and 500 to the friendly error page."""
+    """Map CSRF, oversized requests, unreadable storage, 404 and 500 to error.html."""
 
     @app.errorhandler(CSRFError)
     def csrf_failed(error: CSRFError) -> tuple[str, int]:
@@ -47,6 +59,16 @@ def _add_error_handlers(app: Flask) -> None:
     def storage_failed(error: StorageError) -> tuple[str, int]:
         # Reading the saved list failed. db.py has already logged the cause.
         return _error_page(ERR_SERVER, 500)
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def too_large(error: RequestEntityTooLarge) -> tuple[str, int]:
+        # The size is safe to log; the body is never read, so none of it is.
+        logger.warning(
+            "Rejected an oversized request: content_length=%s limit=%d",
+            request.content_length,
+            MAX_REQUEST_BYTES,
+        )
+        return _error_page(ERR_INPUT_TOO_LONG, 413)
 
     @app.errorhandler(404)
     def not_found(error: HTTPException) -> tuple[str, int]:
@@ -81,6 +103,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         SESSION_COOKIE_SAMESITE="Lax",
         MODEL_PATH=str(MODEL_PATH),
         DATABASE_PATH=str(DATABASE_PATH),
+        MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES,
     )
     app.config.update(test_config or {})
     if not app.config.get("SECRET_KEY"):

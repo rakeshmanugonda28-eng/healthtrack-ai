@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import pytest
 from flask import Flask
@@ -14,7 +15,7 @@ from flask.testing import FlaskClient
 from markupsafe import escape
 from werkzeug.test import TestResponse
 
-from app.config import SECURITY_HEADERS
+from app.config import MAX_REQUEST_BYTES, SECURITY_HEADERS
 from app.db import list_results
 from app.messages import (
     DISCLAIMER,
@@ -937,6 +938,102 @@ def test_format_timestamp_shows_day_month_year_and_utc_time(
     stored: str, expected: str
 ) -> None:
     assert format_timestamp(stored) == expected
+
+
+# --- request size limit (413) -------------------------------------------------
+
+
+def _form_body(text: str) -> bytes:
+    """What a browser sends for the home form with only the text field filled."""
+    return urlencode({"symptoms_text": text}).encode()
+
+
+def _post_raw(client: FlaskClient, path: str, body: bytes) -> TestResponse:
+    return client.post(
+        path, data=body, content_type="application/x-www-form-urlencoded"
+    )
+
+
+@pytest.mark.parametrize("csrf_enabled", [True, False])
+def test_oversized_post_is_rejected_with_413_and_the_friendly_page(
+    make_app: Callable[..., Flask], csrf_enabled: bool
+) -> None:
+    client = make_app(WTF_CSRF_ENABLED=csrf_enabled).test_client()
+    response = _post_raw(client, "/predict", _form_body("fever," * 200_000))
+    page = _text(response)
+    assert response.status_code == 413
+    assert ERR_INPUT_TOO_LONG in page
+    assert "Traceback" not in page and "RequestEntityTooLarge" not in page
+    assert 'href="/"' in page  # the way back
+
+
+def test_oversized_post_carries_the_security_headers(client: FlaskClient) -> None:
+    response = _post_raw(client, "/predict", _form_body("x" * 100_000))
+    assert response.status_code == 413
+    for name, value in SECURITY_HEADERS.items():
+        assert response.headers[name] == value
+
+
+def test_oversized_post_never_reaches_the_parser_or_the_model(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def must_not_run(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("an oversized request must not be processed")
+
+    monkeypatch.setattr("app.routes.parse_symptoms", must_not_run)
+    monkeypatch.setattr("app.routes.predict_conditions", must_not_run)
+    assert _post_raw(client, "/predict", _form_body("x" * 100_000)).status_code == 413
+
+
+def test_oversized_post_stores_nothing_and_leaves_no_pending_result(
+    app: Flask, client: FlaskClient
+) -> None:
+    _post_raw(client, "/predict", _form_body("fever " * 50_000))
+    with client.session_transaction() as session:
+        assert "last_result" not in session
+    assert _stored(app) == []
+
+
+def test_oversized_post_is_logged_with_its_size_but_not_its_content(
+    client: FlaskClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    secret = "very_private_symptom_marker"
+    with caplog.at_level(logging.INFO):
+        _post_raw(client, "/predict", _form_body(secret * 5_000))
+    assert "oversized request" in caplog.text and "content_length=" in caplog.text
+    assert secret not in caplog.text
+
+
+def test_the_body_limit_is_inclusive(app: Flask, client: FlaskClient) -> None:
+    limit = app.config["MAX_CONTENT_LENGTH"]
+    assert limit == MAX_REQUEST_BYTES
+    prefix = len(_form_body(""))
+    at_limit = _post_raw(client, "/predict", _form_body("x" * (limit - prefix)))
+    over = _post_raw(client, "/predict", _form_body("x" * (limit - prefix + 1)))
+    assert len(_form_body("x" * (limit - prefix))) == limit
+    assert at_limit.status_code == 400  # read, then rejected by the 500-character rule
+    assert over.status_code == 413
+
+
+def test_the_largest_legitimate_form_fits_well_inside_the_limit(
+    client: FlaskClient,
+) -> None:
+    # 500 characters is the input limit; 3-byte characters URL-encode the largest.
+    body = urlencode(
+        {
+            "symptoms_text": "头" * 480,
+            "symptoms": list(SYMPTOMS)[:20],
+            "csrf_token": "x" * 100,
+        },
+        doseq=True,
+    ).encode()
+    assert len(body) < MAX_REQUEST_BYTES // 2
+    assert _post_raw(client, "/predict", body).status_code != 413
+
+
+def test_get_requests_are_not_affected_by_the_body_limit(client: FlaskClient) -> None:
+    assert client.get("/").status_code == 200
+    assert client.get("/saved").status_code == 200
 
 
 # --- run.py -------------------------------------------------------------------

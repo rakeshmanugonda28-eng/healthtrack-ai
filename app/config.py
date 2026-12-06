@@ -22,6 +22,12 @@ MAX_INPUT_CHARS = 500
 MAX_SYMPTOMS = 20
 MAX_SYMPTOM_CHARS = 50
 
+# The largest request body the app reads (Flask's MAX_CONTENT_LENGTH). A real form
+# is at most about 5 KB (500 characters can URL-encode to 4.5 KB); 16 KiB leaves
+# headroom and stops anything bigger before it is parsed, so the 500-character
+# check below is not the only protection against a huge POST.
+MAX_REQUEST_BYTES = 16 * 1024
+
 # MODEL_PATH may be absolute or relative to the project root. `or` (not a
 # default argument) so that an empty MODEL_PATH= line falls back to the default.
 MODEL_PATH = BASE_DIR / (os.environ.get("MODEL_PATH") or "models/model.joblib")

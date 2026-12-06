@@ -187,7 +187,7 @@ See section 7.
 
 ### 5.5 `app/__init__.py`
 
-`create_app(test_config=None)`: load config, set `SECRET_KEY`, enable CSRF, initialise the database (if that fails, `StorageError` stops startup, because an app whose saves cannot work should not look healthy), load the model bundle into `app.extensions["model_bundle"]` (on failure: log the error and store `None`), register the blueprint, add security headers (the values live in `config.SECURITY_HEADERS`) and CSRF/404/500 handlers. `run.py` turns debug mode on only when `FLASK_DEBUG=1`. When the model bundle is `None`, the app still starts: the form renders without the checkbox grid (the vocabulary comes from the model), and any prediction attempt shows `ERR_PREDICTION_UNAVAILABLE` with HTTP 503.
+`create_app(test_config=None)`: load config, set `SECRET_KEY`, enable CSRF, initialise the database (if that fails, `StorageError` stops startup, because an app whose saves cannot work should not look healthy), load the model bundle into `app.extensions["model_bundle"]` (on failure: log the error and store `None`), register the blueprint, add security headers (the values live in `config.SECURITY_HEADERS`) and CSRF, oversized-request (413), unreadable-storage, 404 and 500 handlers. It also sets Flask's `MAX_CONTENT_LENGTH` from `config.MAX_REQUEST_BYTES`. `run.py` turns debug mode on only when `FLASK_DEBUG=1`. When the model bundle is `None`, the app still starts: the form renders without the checkbox grid (the vocabulary comes from the model), and any prediction attempt shows `ERR_PREDICTION_UNAVAILABLE` with HTTP 503.
 
 ## 6. Database design
 
@@ -251,6 +251,7 @@ There are **no external integrations**. The app makes no network calls at runtim
 | Database write fails | `db.save_result` raises `StorageError`; `routes.save` catches it | `ERR_SAVE_FAILED` above the results, which stay on screen; the pending result is kept so Save can be pressed again | 500 | ERROR with stack trace (in `db.py`) |
 | Database read fails (`/saved`) | `db.list_results` raises `StorageError`; its error handler | `ERR_SERVER` on `error.html` | 500 | ERROR with stack trace (in `db.py`) |
 | POST without a valid CSRF token | `CSRFProtect` → `CSRFError` handler | `ERR_CSRF` on `error.html` | 400 | WARNING, no form content |
+| Request body larger than `MAX_REQUEST_BYTES` | Werkzeug raises `RequestEntityTooLarge` the first time the form is read (the CSRF check does this) → its handler | `ERR_INPUT_TOO_LONG` on `error.html` | 413 | WARNING with the declared size only; the body is never parsed |
 | Unknown URL / unhandled error | error handlers | `error.html` | 404 / 500 | ERROR for 500 |
 
 ## 9. Messages (single source: `app/messages.py`)
@@ -279,10 +280,11 @@ The two assignment messages are also asserted as **string literals** in tests, s
 | `MIN_DISPLAY_PERCENT`, `MAX_DISPLAY_PERCENT` | constants | 0.1 and 99.9 (the `<0.1%` and `>99.9%` display rules) |
 | `MODEL_PATH` | env var | `models/model.joblib` |
 | `TOP_K` | constant | 5 |
+| `MAX_REQUEST_BYTES` | constant (sets Flask's `MAX_CONTENT_LENGTH`) | 16384 (16 KiB). A real form is at most about 5 KB, because 500 characters of 3-byte text URL-encode to 4.5 KB. |
 | `MAX_INPUT_CHARS` | constant | 500 |
 | `MAX_SYMPTOMS` | constant | 20 |
 | `MAX_SYMPTOM_CHARS` | constant | 50 |
 
 ## 11. Security summary
 
-CSRF tokens on every POST, Jinja auto-escaping, parameterised SQL, strict input limits, session-based (not client-trusted) saved data, `HttpOnly` and `SameSite=Lax` cookies, security headers (`Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), debug mode off by default, no health data in logs. Full rules are in `Rules.md` section 5.
+CSRF tokens on every POST, Jinja auto-escaping, parameterised SQL, strict input limits (including a 16 KiB cap on the request body, enforced before any parsing), session-based (not client-trusted) saved data, `HttpOnly` and `SameSite=Lax` cookies, security headers (`Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), debug mode off by default, no health data in logs. Full rules are in `Rules.md` section 5.
