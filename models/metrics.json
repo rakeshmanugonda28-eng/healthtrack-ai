@@ -1,0 +1,225 @@
+{
+  "note": "Metrics come from a synthetic dataset generated from illustrative profiles. They say nothing about real-world accuracy.",
+  "seed": 42,
+  "n_rows": 2000,
+  "n_train": 1600,
+  "n_test": 400,
+  "cv_comparison": {
+    "BernoulliNB": {
+      "mean_accuracy": 0.9619,
+      "std_accuracy": 0.0147
+    },
+    "LogisticRegression": {
+      "mean_accuracy": 0.9563,
+      "std_accuracy": 0.011
+    },
+    "RandomForestClassifier": {
+      "mean_accuracy": 0.9456,
+      "std_accuracy": 0.0058
+    }
+  },
+  "selected_model": "BernoulliNB",
+  "test": {
+    "accuracy": 0.97,
+    "top3_accuracy": 0.9975,
+    "macro_f1": 0.97,
+    "per_class": {
+      "Allergic Rhinitis": {
+        "precision": 0.975,
+        "recall": 0.975,
+        "f1": 0.975,
+        "support": 40
+      },
+      "Asthma": {
+        "precision": 0.975,
+        "recall": 0.975,
+        "f1": 0.975,
+        "support": 40
+      },
+      "Common Cold": {
+        "precision": 0.9268,
+        "recall": 0.95,
+        "f1": 0.9383,
+        "support": 40
+      },
+      "Dengue Fever": {
+        "precision": 1.0,
+        "recall": 0.975,
+        "f1": 0.9873,
+        "support": 40
+      },
+      "Gastroenteritis": {
+        "precision": 1.0,
+        "recall": 0.975,
+        "f1": 0.9873,
+        "support": 40
+      },
+      "Influenza": {
+        "precision": 0.9091,
+        "recall": 1.0,
+        "f1": 0.9524,
+        "support": 40
+      },
+      "Migraine": {
+        "precision": 0.9756,
+        "recall": 1.0,
+        "f1": 0.9877,
+        "support": 40
+      },
+      "Pneumonia": {
+        "precision": 1.0,
+        "recall": 0.925,
+        "f1": 0.961,
+        "support": 40
+      },
+      "Strep Throat": {
+        "precision": 0.9737,
+        "recall": 0.925,
+        "f1": 0.9487,
+        "support": 40
+      },
+      "Urinary Tract Infection": {
+        "precision": 0.9756,
+        "recall": 1.0,
+        "f1": 0.9877,
+        "support": 40
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Allergic Rhinitis",
+        "Asthma",
+        "Common Cold",
+        "Dengue Fever",
+        "Gastroenteritis",
+        "Influenza",
+        "Migraine",
+        "Pneumonia",
+        "Strep Throat",
+        "Urinary Tract Infection"
+      ],
+      "matrix": [
+        [
+          39,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          39,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          38,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          39,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          39,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          40,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          40,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          2,
+          0,
+          37,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2,
+          0,
+          0,
+          1,
+          0,
+          0,
+          37,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          40
+        ]
+      ]
+    }
+  }
+}
