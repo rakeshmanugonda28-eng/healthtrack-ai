@@ -1,5 +1,6 @@
 """Tests for the Flask app: pages, validation, results, errors, CSRF and headers."""
 
+import io
 import logging
 import re
 import runpy
@@ -1065,3 +1066,29 @@ def test_importing_run_py_does_not_start_a_server(
     monkeypatch.setattr(Flask, "run", must_not_run)
     namespace = runpy.run_path(str(RUN_PY), run_name="run")  # not "__main__"
     assert isinstance(namespace["flask_app"], Flask)
+
+
+@pytest.mark.parametrize("csrf_enabled", [True, False])
+@pytest.mark.parametrize("size", [100, 50_000, 2_000_000])
+def test_chunked_bodies_without_a_declared_size_are_refused_with_413(
+    make_app: Callable[..., Flask], csrf_enabled: bool, size: int
+) -> None:
+    """Without Content-Length Werkzeug would cut the body at the limit and carry on."""
+    client = make_app(WTF_CSRF_ENABLED=csrf_enabled).test_client()
+    body = urlencode({"symptoms_text": "x" * size}).encode()
+    response = client.post(
+        "/predict",
+        input_stream=io.BytesIO(body),  # no Content-Length is added for a stream
+        content_type="application/x-www-form-urlencoded",
+        headers={"Transfer-Encoding": "chunked"},
+        environ_overrides={"wsgi.input_terminated": True},
+    )
+    assert response.status_code == 413
+    assert ERR_INPUT_TOO_LONG in _text(response)
+
+
+def test_a_normal_form_post_still_declares_its_size_and_works(
+    client: FlaskClient,
+) -> None:
+    response = _post_raw(client, "/predict", _form_body("fever, cough"))
+    assert response.status_code == 303

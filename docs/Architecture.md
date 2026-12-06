@@ -188,7 +188,7 @@ See section 7.
 
 ### 5.5 `app/__init__.py`
 
-`create_app(test_config=None)`: load config, set `SECRET_KEY`, enable CSRF, initialise the database (if that fails, `StorageError` stops startup, because an app whose saves cannot work should not look healthy), load the model bundle into `app.extensions["model_bundle"]` (on failure: log the error and store `None`), register the blueprint, add security headers (the values live in `config.SECURITY_HEADERS`) and CSRF, oversized-request (413), unreadable-storage, 404 and 500 handlers. It also sets Flask's `MAX_CONTENT_LENGTH` from `config.MAX_REQUEST_BYTES`. `run.py` turns debug mode on only when `FLASK_DEBUG=1`. When the model bundle is `None`, the app still starts: the form renders without the checkbox grid (the vocabulary comes from the model), and any prediction attempt shows `ERR_PREDICTION_UNAVAILABLE` with HTTP 503.
+`create_app(test_config=None)`: load config, set `SECRET_KEY`, enable CSRF, initialise the database (if that fails, `StorageError` stops startup, because an app whose saves cannot work should not look healthy), load the model bundle into `app.extensions["model_bundle"]` (on failure: log the error and store `None`), register the blueprint, add security headers (the values live in `config.SECURITY_HEADERS`) and CSRF, oversized-request (413), unreadable-storage, 404 and 500 handlers. It also sets Flask's `MAX_CONTENT_LENGTH` from `config.MAX_REQUEST_BYTES` and registers, before the CSRF check, a hook that refuses chunked request bodies: they have no `Content-Length` for the limit to check, and Werkzeug would otherwise cut such a body off at the limit and carry on with the cut-off text (measured on the development server). Browsers never send forms that way. `run.py` turns debug mode on only when `FLASK_DEBUG=1`. When the model bundle is `None`, the app still starts: the form renders without the checkbox grid (the vocabulary comes from the model), and any prediction attempt shows `ERR_PREDICTION_UNAVAILABLE` with HTTP 503.
 
 ## 6. Database design
 
@@ -252,7 +252,7 @@ There are **no external integrations**. The app makes no network calls at runtim
 | Database write fails | `db.save_result` raises `StorageError`; `routes.save` catches it | `ERR_SAVE_FAILED` above the results, which stay on screen; the pending result is kept so Save can be pressed again | 500 | ERROR with stack trace (in `db.py`) |
 | Database read fails (`/saved`) | `db.list_results` raises `StorageError`; its error handler | `ERR_SERVER` on `error.html` | 500 | ERROR with stack trace (in `db.py`) |
 | POST without a valid CSRF token | `CSRFProtect` → `CSRFError` handler | `ERR_CSRF` on `error.html` | 400 | WARNING, no form content |
-| Request body larger than `MAX_REQUEST_BYTES` | Werkzeug raises `RequestEntityTooLarge` the first time the form is read (the CSRF check does this) → its handler | `ERR_INPUT_TOO_LONG` on `error.html` | 413 | WARNING with the declared size only; the body is never parsed |
+| Request body larger than `MAX_REQUEST_BYTES`, or a body with no declared size (chunked) | Werkzeug raises `RequestEntityTooLarge` for a too-large `Content-Length`; a `before_request` hook (registered ahead of the CSRF check) raises the same error for a chunked body → its handler | `ERR_INPUT_TOO_LONG` on `error.html` | 413 | WARNING with the declared size (or `None`) only; the body is never parsed |
 | Unknown URL / unhandled error | error handlers | `error.html` | 404 / 500 | ERROR for 500 |
 
 ## 9. Messages (single source: `app/messages.py`)

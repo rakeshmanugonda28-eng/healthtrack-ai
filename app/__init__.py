@@ -80,6 +80,22 @@ def _add_error_handlers(app: Flask) -> None:
         return _error_page(ERR_SERVER, 500)
 
 
+def _refuse_undeclared_body_sizes(app: Flask) -> None:
+    """Refuse request bodies that do not declare their size (chunked uploads).
+
+    MAX_CONTENT_LENGTH is checked against the Content-Length header. A chunked body
+    has none, and Werkzeug would then quietly cut it off at the limit and carry on
+    with the cut-off text (measured on the development server). Browsers never send
+    a form that way, so such a request is refused outright. This hook must be
+    registered before CSRFProtect so that it runs before the form is read.
+    """
+
+    @app.before_request
+    def refuse_chunked_bodies() -> None:
+        if request.content_length is None and request.headers.get("Transfer-Encoding"):
+            raise RequestEntityTooLarge()
+
+
 def _add_security_headers(app: Flask) -> None:
     """Attach the security headers to every response."""
 
@@ -109,6 +125,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     if not app.config.get("SECRET_KEY"):
         app.config["SECRET_KEY"] = get_secret_key()
 
+    _refuse_undeclared_body_sizes(app)
     CSRFProtect(app)
     # Fail fast: if the database cannot be created, StorageError stops startup
     # with the logged cause, rather than starting an app whose saves cannot work.

@@ -24,8 +24,9 @@ MAX_SYMPTOM_CHARS = 50
 
 # The largest request body the app reads (Flask's MAX_CONTENT_LENGTH). A real form
 # is at most about 5 KB (500 characters can URL-encode to 4.5 KB); 16 KiB leaves
-# headroom and stops anything bigger before it is parsed, so the 500-character
-# check below is not the only protection against a huge POST.
+# headroom. A body that declares a bigger Content-Length is refused before it is
+# parsed (and a body with no declared size is refused too, see create_app), so the
+# 500-character check below is not the only protection against a huge POST.
 MAX_REQUEST_BYTES = 16 * 1024
 
 # MODEL_PATH may be absolute or relative to the project root. `or` (not a
