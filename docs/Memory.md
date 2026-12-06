@@ -29,7 +29,8 @@ Overall: The ML pipeline works end to end: seeded dataset, three-model compariso
 - D-006 The model is fitted on plain NumPy arrays, not DataFrames — so Phase 2 can call `predict_proba` on a bare 0/1 vector with no "missing feature names" warning. The symptom order is stored in the artifact.
 - D-007 CSV and JSON are written with explicit `"\n"` line endings — files are byte-identical on Windows and Linux. (Git on Windows may still show LF/CRLF warnings; the stored content is LF.)
 - D-008 Model selection uses mean CV accuracy; the comparison loop uses a strict "greater than" so a tie keeps the simpler model — as `Architecture.md` section 4.2 specifies. Unit-tested.
-- D-009 Ruff runs with its default rule set; no ruff config file exists because none is listed in `Architecture.md`. The defaults do not check docstrings or line length, so those rules are followed by hand for now (see Next steps).
+- D-009 (superseded by D-010) Ruff ran with its default rule set because no ruff config file was listed in `Architecture.md`.
+- D-010 Added `pyproject.toml` with a `[tool.ruff]` config: line length 88, target `py310`, lint rules E, F, I, UP, B (pycodestyle, pyflakes, import order, modern syntax, likely bugs) — human decision, 2026-12-06; `Architecture.md` section 3 now lists both `pytest.ini` and `pyproject.toml` — rejected: ruff defaults, which do not check import order or modern syntax. Existing code already passed the new rules with no changes. Docstring rules (`D`) are not enabled, so docstrings are still followed by hand.
 
 ## Files created / modified
 | File | Phase | Purpose / change |
@@ -40,6 +41,7 @@ Overall: The ML pipeline works end to end: seeded dataset, three-model compariso
 | `.gitignore`, `.env.example` | 1 | Ignore rules; environment variable template with no real values |
 | `requirements.txt`, `requirements-dev.txt` | 1 | Pinned runtime and dev dependencies |
 | `pytest.ini` | 1 | Puts the repo root on `sys.path` |
+| `pyproject.toml` | 2 | Ruff configuration (D-010) |
 | `app/__init__.py`, `app/services/__init__.py`, `ml/__init__.py` | 1 | Empty packages with a one-line docstring |
 | `ml/profiles.py` | 1 | 26-symptom vocabulary and illustrative probabilities for 10 conditions |
 | `ml/generate_dataset.py` | 1 | Seeded generator; writes `data/symptom_dataset.csv` |
@@ -52,6 +54,7 @@ Overall: The ML pipeline works end to end: seeded dataset, three-model compariso
 - scikit-learn: the models, cross-validation and metrics. pandas: reads and writes the CSV dataset. numpy: seeded random sampling and feature arrays. joblib: saves and loads the model artifact. pytest: tests. ruff: lint and format (dev only).
 
 ## Bugs and resolutions
+- The `pytest.ini` and `run.py` lines of the `Architecture.md` section 3 tree were fused onto one line by my Phase 1 edit → found while syncing the tree with the tooling files → split into two lines in the "sync architecture" commit.
 - Dengue Fever `fever` probability was 0.95, outside the documented core range of 0.6 to 0.9 → found by `test_profiles_follow_documented_ranges` → set to 0.90, regenerated dataset, model and metrics (180fe48). This was a fix to match the documented range, not to reach the accuracy targets (they were already met).
 
 ## Verified facts
@@ -72,5 +75,4 @@ Overall: The ML pipeline works end to end: seeded dataset, three-model compariso
 1. Human runs the verification commands from the Phase 1 explanation and reads every Phase 1 file.
 2. On "go": Phase 2 (`app/messages.py`, `app/config.py`, `app/services/symptoms.py`, `app/services/predictor.py` and their tests). The predictor must build a plain 2-D 0/1 array in the artifact's `symptoms` order.
 3. Phase 3: add Flask and Flask-WTF to `requirements.txt` with pins and a justification here.
-4. Before Phase 5: decide with the human whether to add a ruff config (for example line length and docstring rules); none exists yet (D-009).
-5. Observation for the README: the synthetic classes are very separable (about 97% accuracy), so the confidence scores will look high. State clearly that they say nothing about real patients.
+4. Observation for the README: the synthetic classes are very separable (about 97% accuracy), so the confidence scores will look high. State clearly that they say nothing about real patients.
