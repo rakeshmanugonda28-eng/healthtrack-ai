@@ -92,6 +92,7 @@ healthtrack-ai/
 ├── instance/                  # Runtime SQLite file (gitignored)
 └── tests/
     ├── conftest.py
+    ├── test_messages.py
     ├── test_symptoms.py
     ├── test_predictor.py
     ├── test_routes.py
@@ -152,8 +153,9 @@ Keeping the vocabulary inside the artifact guarantees the app and model never di
 
 | Function | Purpose |
 |---|---|
-| `parse_symptoms(raw_text, selected)` → `list[str]` | Merge free text and ticked boxes, split on commas, normalise (lowercase, trim, spaces/hyphens → underscore), drop blanks and duplicates. Raises `InvalidInputError` for empty input or exceeded limits. |
-| `match_symptoms(terms, vocabulary)` → `MatchResult` | Match to vocabulary directly or through `SYMPTOM_ALIASES`. Returns `recognized` and `unrecognized`. |
+| `normalize_term(term)` → `str` | Lowercase, trim, and turn runs of spaces/hyphens/underscores into one underscore. |
+| `parse_symptoms(raw_text, selected)` → `list[str]` | Merge free text and ticked boxes, split on commas, normalise, drop blanks and duplicates (first-seen order). Raises `InvalidInputError` for empty input or exceeded limits. The 500-character limit is checked first, before any cleaning, and counts the typed text plus the ticked-box values; the 20-symptom limit counts distinct symptoms; the 50-character limit applies to each cleaned symptom. |
+| `match_symptoms(terms, vocabulary)` → `MatchResult` | Match to vocabulary directly or through `SYMPTOM_ALIASES`. Returns `recognized` (de-duplicated) and `unrecognized`. An alias whose target is not in the vocabulary counts as unrecognised. |
 | `display_name(key)` → `str` | `sore_throat` → "Sore throat". |
 
 `InvalidInputError` carries a `.message` taken from `messages.py`.
@@ -163,8 +165,8 @@ Keeping the vocabulary inside the artifact guarantees the app and model never di
 | Item | Purpose |
 |---|---|
 | `ModelBundle` | Dataclass: `model`, `symptoms`, `conditions`, `metadata`. |
-| `load_model_bundle(path)` → `ModelBundle` | Loads and validates the artifact. Raises `ModelUnavailableError` if missing or invalid. |
-| `predict_conditions(bundle, symptoms, top_k=5)` → `list[Prediction]` | Builds the binary vector, calls `predict_proba`, returns the top *k* sorted by confidence. Raises `NoRecognizedSymptomsError` if the vector is all zeros, and `PredictionError` for any other failure. |
+| `load_model_bundle(path)` → `ModelBundle` | Loads and validates the artifact (expected keys, a `predict_proba` method, and `model.classes_` equal to `conditions`). Raises `ModelUnavailableError` if missing, corrupt or invalid, and logs the failure at ERROR with its stack trace. |
+| `predict_conditions(bundle, symptoms, top_k=5)` → `list[Prediction]` | Builds the binary vector (`build_vector`), calls `predict_proba`, returns the top *k* sorted by confidence (`rank_predictions`; ties keep model order; confidences are clamped into 0 to 1). Raises `NoRecognizedSymptomsError` if the vector is all zeros (logged at INFO, count only), and `PredictionError` for any other failure (logged at ERROR). |
 | `Prediction` | Frozen dataclass: `condition: str`, `confidence: float`. |
 | `PredictionError` | Base exception. `NoRecognizedSymptomsError` and `ModelUnavailableError` extend it. |
 
