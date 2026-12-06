@@ -132,9 +132,11 @@ The deployed model is the one that was evaluated (not refit on all data), so the
     "model": <fitted estimator with predict_proba>,
     "symptoms": [...26 vocabulary keys in training column order...],
     "conditions": [...class labels as in model.classes_...],
-    "metadata": {"model_name": "...", "trained_at": "...", "seed": 42, "n_rows": 2000},
+    "metadata": {"model_name": "...", "seed": 42, "n_rows": 2000},
 }
 ```
+
+The metadata deliberately has no timestamp: a wall-clock value would make two identical training runs write different files, which would break the reproducibility requirement (`PRD.md` NFR-2, `Phases.md` Phase 1 criteria). The model is fitted on plain NumPy arrays (not DataFrames), so `predict_proba` takes a bare 2-D 0/1 array in the order of `symptoms`.
 
 Keeping the vocabulary inside the artifact guarantees the app and model never disagree about feature order. Loading uses joblib (pickle), which is safe only for files we produced ourselves; the app never loads user-supplied files.
 
