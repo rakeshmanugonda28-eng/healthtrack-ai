@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Your results - HealthTrack AI{% endblock %}
+
+{% block content %}
+<h1>Your results</h1>
+
+<h2>Symptoms used</h2>
+<ul>
+  {% for key in result.symptoms %}
+  <li>{{ key | display_name }}</li>
+  {% endfor %}
+</ul>
+
+<h2>Possible conditions</h2>
+<ol>
+  {% for item in result.predictions %}
+  <li>{{ item.condition }}: {{ item.confidence }}</li>
+  {% endfor %}
+</ol>
+
+<p><a href="{{ url_for('main.index') }}">Check again</a></p>
+{% endblock %}

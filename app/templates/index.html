@@ -4,4 +4,40 @@
 {% block content %}
 <h1>Check your symptoms</h1>
 <p>Tell us what you are feeling. You will get a ranked list of conditions that your symptoms may point to, scored by a practice model.</p>
+
+{% if error %}
+<div class="alert" role="alert" id="form-error">
+  <p><strong>Error:</strong> {{ error }}</p>
+  {% if unrecognized %}
+  <p class="hint">We did not recognise: {{ unrecognized | map("replace", "_", " ") | join(", ") }}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<form class="card" method="post" action="{{ url_for('main.predict') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="field">
+    <label for="symptoms_text">Describe your symptoms</label>
+    <input type="text" id="symptoms_text" name="symptoms_text" value="{{ symptoms_text }}" autocomplete="off"
+           aria-describedby="symptoms_hint{% if error %} form-error{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
+    <p class="hint" id="symptoms_hint">Separate symptoms with commas, e.g. fever, sore throat</p>
+  </div>
+
+  {% if vocabulary %}
+  <fieldset class="field">
+    <legend>Common symptoms</legend>
+    <div class="chip-grid">
+      {% for key in vocabulary %}
+      <label class="chip{% if key in selected %} is-selected{% endif %}">
+        <input type="checkbox" name="symptoms" value="{{ key }}"{% if key in selected %} checked{% endif %}>
+        <span>{{ key | display_name }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endif %}
+
+  <button type="submit" class="btn">Check symptoms</button>
+</form>
 {% endblock %}
