@@ -53,17 +53,19 @@ Dependencies are pinned in `requirements.txt` (runtime) and `requirements-dev.tx
 ```
 healthtrack-ai/
 ├── CLAUDE.md                  # Tells Claude Code to read docs/ first
-├── README.md                  # Written in Phase 5
+├── README.md                  # Setup, usage, model overview, decisions, limitations, AI usage
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── .gitignore
-├── .env.example               # SECRET_KEY, DATABASE_PATH, MODEL_PATH (no real values)
+├── .gitattributes             # LF line endings for the generated CSV and metrics.json (Windows clones)
+├── .env.example               # SECRET_KEY, DATABASE_PATH, MODEL_PATH (no real values; not loaded automatically)
 ├── pytest.ini                 # pythonpath = . so plain `pytest` can import ml and app
 ├── pyproject.toml             # ruff settings: line length 88, py310, rules E F I UP B
 ├── run.py                     # Entry point: python run.py
 ├── docs/
 │   ├── PRD.md  Architecture.md  Rules.md  Phases.md  Design.md
-│   └── Memory.md              # Created when development starts
+│   ├── Memory.md              # Progress, decisions and the AI usage log
+│   └── screenshots/           # home.png  results.png  saved.png (shown in the README)
 ├── app/
 │   ├── __init__.py            # create_app(): config, CSRF, model load, headers, error pages
 │   ├── config.py              # Settings and limits (TOP_K, MAX_*), read from env
@@ -76,6 +78,7 @@ healthtrack-ai/
 │   │   └── predictor.py       # load model, predict
 │   ├── templates/
 │   │   ├── base.html  index.html  results.html  saved.html  error.html
+│   │   └── _conditions.html   # shared macro: the ranked condition rows
 │   └── static/
 │       ├── css/style.css
 │       └── js/symptoms.js     # optional: highlight selected chips (no inline JS)

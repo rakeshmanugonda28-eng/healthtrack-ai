@@ -5,7 +5,7 @@
 | Version | 1.0 (documentation phase) |
 | Context | AidenAI "Build round" for AI/ML Freshers (0-1), sent via Launchbae |
 | Hard deadline | **Tue 8 Dec 2026, 6:27 PM IST** |
-| Internal target | Submit by **Tue 8 Dec 2026, 12:00 IST** (6 h buffer) |
+| Internal target | Submit by **Tue 8 Dec 2026, 12:00 IST** (about 6.5 h buffer) |
 | Estimated effort | About 6 hours of build work |
 
 ---
@@ -76,7 +76,7 @@ Supporting features (needed to make the above complete): saved-results page, med
 | FR-6 | The results page has a **Save result** button. Saving stores the symptoms, predictions and timestamp. | F3 | Should |
 | FR-7 | A **Saved results** page lists saved results, newest first. | F3 | Should |
 | FR-8 | If symptoms were entered but none are recognised, or the model is missing/corrupt/fails, the form is shown again with the message **`Unable to predict conditions at this time`**. No stack trace is ever shown to the user. | F4 | Should |
-| FR-9 | Over-long input (more than 500 characters, more than 20 symptoms, or a symptom longer than 50 characters) is rejected with a clear message. | F1 | Must (security) |
+| FR-9 | Over-long input (more than 500 characters, more than 20 symptoms, or a symptom longer than 50 characters) is rejected with a clear message. A request body over 16 KiB, or with no declared size, is refused with the same message (HTTP 413) before it is parsed. | F1 | Must (security) |
 | FR-10 | Every page shows a disclaimer that the tool is a demo and not medical advice. | — | Must (safety) |
 | FR-11 | A README documents setup, run steps, model training and evaluation, example input/output, key decisions and AI usage. | F5 | Could |
 

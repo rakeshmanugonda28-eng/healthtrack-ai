@@ -20,7 +20,7 @@ A Flask + scikit-learn symptom-checker web app built for the AidenAI "Build roun
 - After each phase: give the plain-language explanation required by `Rules.md` section 9 (the human must be able to defend every line in an interview).
 - Ask the human when something is truly ambiguous. Do not invent features.
 
-## Commands (once Phase 1 is complete)
+## Commands (setup, `SECRET_KEY` and run steps for each shell are in `README.md`)
 - Generate dataset: `python -m ml.generate_dataset`
 - Train and evaluate: `python -m ml.train`
 - Run the app: `python run.py`

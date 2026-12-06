@@ -64,6 +64,7 @@ These rules bind the AI agent (and the human) for the whole project. If a rule b
 10. Load only model files we generated (joblib/pickle is unsafe for untrusted files). Never accept a model upload.
 11. No PII is collected. No external network calls at runtime.
 12. Pin dependency versions. Do not add packages with known vulnerabilities.
+13. Cap the request body (added in Phase 5, at the human's request): Flask's `MAX_CONTENT_LENGTH` is set from `config.MAX_REQUEST_BYTES` (16 KiB). An oversized request gets a friendly 413 before it is parsed, and a body with no declared size (chunked) is refused the same way.
 
 ## 6. Testing requirements
 

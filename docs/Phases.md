@@ -32,7 +32,7 @@ Total estimate: about **6 hours** of build work, split into five phases. The ass
 
 ---
 
-## Phase 1 — Project setup, mock dataset, model training and evaluation (about 1 h 15 min)
+## Phase 1 — Project setup, mock dataset, model training and evaluation (about 1 h 15 min) — done, tag `phase-1`
 
 **Objectives:** A reproducible ML pipeline that produces a trained model and honest metrics.
 
@@ -59,7 +59,7 @@ Total estimate: about **6 hours** of build work, split into five phases. The ass
 
 ---
 
-## Phase 2 — Prediction service and error handling (about 1 h)
+## Phase 2 — Prediction service and error handling (about 1 h) — done, tag `phase-2`
 
 **Objectives:** Framework-independent logic that turns text into ranked predictions and fails safely.
 
@@ -84,7 +84,7 @@ Total estimate: about **6 hours** of build work, split into five phases. The ass
 
 ---
 
-## Phase 3 — Flask app: form, validation and results page (about 1 h 15 min)
+## Phase 3 — Flask app: form, validation and results page (about 1 h 15 min) — done, tag `phase-3`
 
 **Objectives:** A working, secure, good-looking UI for the Must and first Should requirements.
 
@@ -113,7 +113,7 @@ Total estimate: about **6 hours** of build work, split into five phases. The ass
 
 ---
 
-## Phase 4 — Save results and saved-results page (about 45 min)
+## Phase 4 — Save results and saved-results page (about 45 min) — done, tag `phase-4`
 
 **Objectives:** Persist a result and let the user see it again.
 
@@ -138,7 +138,7 @@ Total estimate: about **6 hours** of build work, split into five phases. The ass
 
 ---
 
-## Phase 5 — Hardening, documentation and demo (about 1 h 45 min)
+## Phase 5 — Hardening, documentation and demo (about 1 h 45 min) — code and documents done, tag `phase-5`; recording the demo video and publishing the repository are the human's tasks
 
 **Objectives:** Make the repository reviewer-ready and rehearse the video.
 
