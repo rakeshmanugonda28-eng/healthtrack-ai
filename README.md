@@ -109,7 +109,7 @@ python run.py
 
 Open <http://127.0.0.1:5000>. Stop it with Ctrl+C. The first save creates `instance/healthtrack.db` (this folder is git-ignored because it holds symptom data).
 
-If port 5000 is already taken (on macOS the AirPlay Receiver often uses it), start the same app on another port: `flask --app run:flask_app run --port 5001`.
+If port 5000 is already taken (on macOS the AirPlay Receiver often uses it), start the same app on another port: `flask --app run:flask_app run --port 5001`. Also make sure an earlier copy of the app is stopped: on Windows 11 a second `python run.py` started without any error while the first was still running, and the two shared the port.
 
 `python run.py` uses Flask's development server and is meant for local use only. Debug mode, which exposes an interactive debugger, is off unless you set `FLASK_DEBUG=1`.
 
@@ -122,7 +122,7 @@ python -m ml.generate_dataset
 python -m ml.train
 ```
 
-Both are seeded (seed 42). Run on the tested environment they reproduce the committed files exactly (`git status` stays clean). Training prints the cross-validation comparison and the test metrics.
+Both are seeded (seed 42). On both tested Python versions they reproduce the committed files byte for byte (`git status` stays clean). Training prints the cross-validation comparison and the test metrics.
 
 ## How to use it (with example input and output)
 
@@ -192,6 +192,7 @@ healthtrack-ai/
 ├── requirements-dev.txt       # adds pytest and ruff
 ├── .env.example               # documents SECRET_KEY, DATABASE_PATH, MODEL_PATH (not loaded automatically)
 ├── pytest.ini  pyproject.toml # test path; ruff settings
+├── .gitattributes             # checks the generated CSV and metrics.json out with LF line endings
 ├── run.py                     # python run.py
 ├── app/
 │   ├── __init__.py            # create_app(): config, CSRF, model load, headers, error pages
@@ -271,7 +272,7 @@ The 274 tests run offline in a few seconds and use a temporary database, never `
 | | |
 |---|---|
 | Python | **3.13.7** and **3.11.2**, on Windows 11 |
-| Test result | 274 passed on both (see Memory.md for the Phase 5 run) |
+| Fresh-clone test | A new clone, a new virtual environment and only the steps in this README, on each Python: `pip install -r requirements-dev.txt`, regenerate the dataset and model (identical to the committed files), `pytest` (274 passed), `ruff check .` and `ruff format --check .` (clean), and the acceptance checks of [docs/PRD.md](docs/PRD.md) section 9 against the running app over HTTP (all passed) |
 
 Runtime packages as installed by `pip install -r requirements.txt` on those two Pythons. Only the first six are pinned by this repository; the rest are installed by pip as dependencies of those and are **not** pinned, so a later install may pick newer versions.
 
