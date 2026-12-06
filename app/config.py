@@ -12,8 +12,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # How many conditions are returned and shown (always at least 3: the model has 10).
 TOP_K = 5
 
-# Confidences below this many percent are shown as "<0.1%", never as "0.0%".
+# Confidences below this many percent are shown as "<0.1%", never as "0.0%", and
+# above the maximum as ">99.9%", never as "100.0%": a model score is never certain.
 MIN_DISPLAY_PERCENT = 0.1
+MAX_DISPLAY_PERCENT = 99.9
 
 # Input limits (PRD FR-9). They bound the work done on untrusted text.
 MAX_INPUT_CHARS = 500

@@ -94,8 +94,8 @@ All text and background pairs must meet **WCAG AA contrast (4.5:1)**. Never use 
 - White surface, 1 px border, 8 px radius, 24 px padding (16 px on mobile), subtle shadow.
 
 **Condition row (results)**
-- Left: condition name (600). Right: percentage with one decimal, e.g. `62.4%`. Any confidence below 0.1% is shown as `<0.1%`, never as `0.0%`, so a tiny score is not displayed as a misleading zero.
-- Below: horizontal bar, 10 px tall, rounded, teal fill on a track colour, fill width equal to the confidence. The bar is a native `<progress value="…" max="100">` element, because an inline `style="width: …"` would be blocked by the CSP (`default-src 'self'`) and section 11 forbids inline styles. It has an `aria-label` such as "Common Cold, 62.4%" (or "Common Cold, <0.1%"). The number is always visible.
+- Left: condition name (600). Right: percentage with one decimal, e.g. `62.4%`. Any confidence below 0.1% is shown as `<0.1%`, never as `0.0%`, and any confidence above 99.9% is shown as `>99.9%`, never as `100.0%`, so a tiny score is not displayed as a misleading zero and a model score is never displayed as certainty. Exactly 0.1% and exactly 99.9% are shown as they are.
+- Below: horizontal bar, 10 px tall, rounded, teal fill on a track colour, fill width equal to the confidence. The bar is a native `<progress value="…" max="100">` element, because an inline `style="width: …"` would be blocked by the CSP (`default-src 'self'`) and section 11 forbids inline styles. It has an `aria-label` such as "Common Cold, 62.4%" (or "Common Cold, <0.1%" or "Common Cold, >99.9%"). The number is always visible. The bar itself still uses the real confidence.
 - Rows sorted by confidence, highest first. The top row may be slightly emphasised (bolder name).
 - Caption under the list: "Confidence is the model's relative score on practice data. It is not a diagnosis."
 

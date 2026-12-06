@@ -17,7 +17,7 @@ from flask import (
 )
 from werkzeug.wrappers import Response
 
-from app.config import MIN_DISPLAY_PERCENT
+from app.config import MAX_DISPLAY_PERCENT, MIN_DISPLAY_PERCENT
 from app.messages import ERR_PREDICTION_UNAVAILABLE
 from app.services.predictor import (
     ModelBundle,
@@ -34,10 +34,12 @@ bp = Blueprint("main", __name__)
 
 @bp.app_template_filter("percent")
 def format_percent(confidence: float) -> str:
-    """Show a 0-1 confidence as a percentage: '62.4%', or '<0.1%' for tiny values."""
+    """Show a 0-1 confidence as a percentage: '62.4%', '<0.1%' or '>99.9%'."""
     percent = confidence * 100
     if percent < MIN_DISPLAY_PERCENT:
         return f"<{MIN_DISPLAY_PERCENT}%"
+    if percent > MAX_DISPLAY_PERCENT:
+        return f">{MAX_DISPLAY_PERCENT}%"
     return f"{percent:.1f}%"
 
 

@@ -206,7 +206,7 @@ def test_results_show_at_least_three_conditions_with_percentages(
     percents = PERCENTS.findall(page)
     assert response.status_code == 200
     assert len(percents) >= 3
-    assert all(re.fullmatch(r"\d+\.\d%|&lt;0\.1%", p) for p in percents)
+    assert all(re.fullmatch(r"\d+\.\d%|&lt;0\.1%|&gt;99\.9%", p) for p in percents)
     assert page.count("<progress") == len(percents)
 
 
@@ -286,13 +286,35 @@ def test_results_show_tiny_confidences_as_less_than_a_tenth_of_a_percent(
         (0.001, "0.1%"),
         (0.0047, "0.5%"),
         (0.6249, "62.5%"),
-        (1.0, "100.0%"),
+        (0.999, "99.9%"),
+        (0.99901, ">99.9%"),
+        (0.9996, ">99.9%"),
+        (1.0, ">99.9%"),
     ],
 )
-def test_format_percent_uses_one_decimal_and_marks_tiny_values(
+def test_format_percent_uses_one_decimal_and_marks_extreme_values(
     confidence: float, expected: str
 ) -> None:
     assert format_percent(confidence) == expected
+
+
+def test_results_show_near_certain_confidences_as_more_than_99_9_percent(
+    client: FlaskClient,
+) -> None:
+    with client.session_transaction() as session:
+        session["last_result"] = {
+            "symptoms": ["fever"],
+            "unrecognized": [],
+            "predictions": [
+                {"condition": "A", "confidence": 0.99996},
+                {"condition": "B", "confidence": 0.999},
+                {"condition": "C", "confidence": 0.00004},
+            ],
+        }
+    page = _text(client.get("/results"))
+    assert PERCENTS.findall(page) == ["&gt;99.9%", "99.9%", "&lt;0.1%"]
+    assert 'aria-label="A, &gt;99.9%"' in page
+    assert "100.0%" not in page
 
 
 def test_refreshing_the_results_page_does_not_resubmit_the_form(
