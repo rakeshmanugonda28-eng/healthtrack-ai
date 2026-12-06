@@ -1,7 +1,11 @@
-"""Application settings: input limits, result size and the model file location."""
+"""Application settings: input limits, result size, model location and secrets."""
 
+import logging
 import os
+import secrets
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -16,3 +20,28 @@ MAX_SYMPTOM_CHARS = 50
 # MODEL_PATH may be absolute or relative to the project root. `or` (not a
 # default argument) so that an empty MODEL_PATH= line falls back to the default.
 MODEL_PATH = BASE_DIR / (os.environ.get("MODEL_PATH") or "models/model.joblib")
+
+# Sent on every response (Rules.md section 5, item 8). The CSP allows only our
+# own files, which is why pages use no inline scripts or styles.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+}
+
+
+def get_secret_key() -> str:
+    """Return SECRET_KEY from the environment, or a random temporary one.
+
+    There is never a hard-coded secret. Without SECRET_KEY the random key lives
+    only as long as the process, so saved sessions stop working on restart.
+    """
+    key = os.environ.get("SECRET_KEY")
+    if key:
+        return key
+    logger.warning(
+        "SECRET_KEY is not set; using a random temporary key. "
+        "Sessions will not survive a restart. Set SECRET_KEY in the environment."
+    )
+    return secrets.token_hex(32)

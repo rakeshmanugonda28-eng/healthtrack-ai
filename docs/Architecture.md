@@ -184,7 +184,7 @@ See section 7.
 
 ### 5.5 `app/__init__.py`
 
-`create_app(test_config=None)`: load config, set `SECRET_KEY`, enable CSRF, initialise the database, load the model bundle into `app.extensions["model_bundle"]` (on failure: log the error and store `None`), register the blueprint, add security headers and 404/500 handlers. When the model bundle is `None`, the app still starts: the form renders without the checkbox grid (the vocabulary comes from the model), and any prediction attempt shows `ERR_PREDICTION_UNAVAILABLE` with HTTP 503.
+`create_app(test_config=None)`: load config, set `SECRET_KEY`, enable CSRF, initialise the database, load the model bundle into `app.extensions["model_bundle"]` (on failure: log the error and store `None`), register the blueprint, add security headers (the values live in `config.SECURITY_HEADERS`) and CSRF/404/500 handlers. `run.py` turns debug mode on only when `FLASK_DEBUG=1`. When the model bundle is `None`, the app still starts: the form renders without the checkbox grid (the vocabulary comes from the model), and any prediction attempt shows `ERR_PREDICTION_UNAVAILABLE` with HTTP 503.
 
 ## 6. Database design
 
@@ -242,6 +242,7 @@ There are **no external integrations**. The app makes no network calls at runtim
 | Model file missing/corrupt, or unexpected exception | `load_model_bundle` / `predict_conditions` | `ERR_PREDICTION_UNAVAILABLE` | 503 | ERROR with stack trace |
 | Save clicked with nothing pending | `routes.save_result` | `ERR_NOTHING_TO_SAVE` | 303 | No |
 | Database write fails | `db.save_result` | Friendly message, results stay on screen | 500 | ERROR with stack trace |
+| POST without a valid CSRF token | `CSRFProtect` → `CSRFError` handler | `ERR_CSRF` on `error.html` | 400 | WARNING, no form content |
 | Unknown URL / unhandled error | error handlers | `error.html` | 404 / 500 | ERROR for 500 |
 
 ## 9. Messages (single source: `app/messages.py`)
@@ -252,6 +253,9 @@ There are **no external integrations**. The app makes no network calls at runtim
 | `ERR_PREDICTION_UNAVAILABLE` | `Unable to predict conditions at this time` |
 | `ERR_INPUT_TOO_LONG` | `Your input is too long. Please list up to 20 short symptoms.` |
 | `ERR_NOTHING_TO_SAVE` | `There is no result to save. Please check your symptoms first.` |
+| `ERR_PAGE_NOT_FOUND` | `We could not find that page.` |
+| `ERR_SERVER` | `Something went wrong on our side. Please try again.` |
+| `ERR_CSRF` | `Your session expired or the form was not valid. Please try again.` |
 | `DISCLAIMER` | `HealthTrack AI is a demonstration project, not medical advice. Please consult a healthcare provider.` |
 
 The two assignment messages are also asserted as **string literals** in tests, so a careless edit to the constants cannot silently break the requirement.
@@ -260,7 +264,7 @@ The two assignment messages are also asserted as **string literals** in tests, s
 
 | Setting | Source | Default |
 |---|---|---|
-| `SECRET_KEY` | env var | If unset, a random key is generated at startup and a warning is logged. There is never a hard-coded secret. |
+| `SECRET_KEY` | env var, read by `get_secret_key()` | If unset, a random key is generated at startup and a warning is logged. There is never a hard-coded secret. Environment variables are read from the shell; a `.env` file is not loaded automatically (no `python-dotenv`). |
 | `DATABASE_PATH` | env var | `instance/healthtrack.db` |
 | `MODEL_PATH` | env var | `models/model.joblib` |
 | `TOP_K` | constant | 5 |

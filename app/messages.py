@@ -14,6 +14,11 @@ ERR_INPUT_TOO_LONG = (
 )
 ERR_NOTHING_TO_SAVE = "There is no result to save. Please check your symptoms first."
 
+# Text for the friendly error page (error.html); it never shows internals.
+ERR_PAGE_NOT_FOUND = "We could not find that page."
+ERR_SERVER = "Something went wrong on our side. Please try again."
+ERR_CSRF = "Your session expired or the form was not valid. Please try again."
+
 DISCLAIMER = (
     "HealthTrack AI is a demonstration project, not medical advice. "
     "Please consult a healthcare provider."

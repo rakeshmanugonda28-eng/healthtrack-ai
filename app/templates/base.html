@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}HealthTrack AI{% endblock %}</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="{{ url_for('main.index') }}">HealthTrack AI</a>
+      <nav aria-label="Main">
+        <a href="{{ url_for('main.index') }}"{% if request.endpoint == 'main.index' %} aria-current="page"{% endif %}>Check symptoms</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="disclaimer" role="note">
+    <div class="container">{{ DISCLAIMER }}</div>
+  </div>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container site-footer">
+    HealthTrack AI &middot; A demonstration project that uses synthetic practice data.
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

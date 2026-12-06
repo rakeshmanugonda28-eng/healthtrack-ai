@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong - HealthTrack AI{% endblock %}
+
+{% block content %}
+<h1>We hit a problem</h1>
+<p>{{ message }}</p>
+<p><a class="btn btn-secondary" href="{{ url_for('main.index') }}">Back to the home page</a></p>
+{% endblock %}
