@@ -27,7 +27,8 @@ Goal: a calm, trustworthy, readable interface for a patient who may be worried a
 | `--color-error-bg` | `#FEF2F2` | Error alert background |
 | `--color-warning-text` | `#92400E` | Disclaimer text |
 | `--color-warning-bg` | `#FFFBEB` | Disclaimer background |
-| `--color-bar-track` | `#E2E8F0` | Empty part of confidence bar |
+| `--color-bar-track` | `#E2E8F0` | Empty part of confidence bar, read-only symptom chips |
+| `--color-chip-selected-bg` | `#CCFBF1` | Background of a selected symptom chip, hover of the secondary button |
 
 All text and background pairs must meet **WCAG AA contrast (4.5:1)**. Never use colour as the only signal: errors also have an icon/label text, and confidence is always shown as a number as well as a bar.
 
@@ -68,7 +69,7 @@ All text and background pairs must meet **WCAG AA contrast (4.5:1)**. Never use 
 ## 7. Components
 
 **Buttons**
-- Primary: teal background, white text, 8 px radius, minimum height 44 px, padding 12×20 px. Hover `--color-primary-dark`. Visible focus ring (see section 9).
+- Primary: teal background, white text, 8 px radius, minimum height 44 px, padding 12×24 px (the spacing scale has no 20 px). Hover `--color-primary-dark`. Visible focus ring (see section 9).
 - Secondary / link-style: transparent with teal text and a 1 px teal border.
 - Full width on screens under 640 px.
 
@@ -131,6 +132,6 @@ All text and background pairs must meet **WCAG AA contrast (4.5:1)**. Never use 
 
 1. All colours, spacing and radii come from CSS custom properties defined once at the top of `style.css`. No hard-coded values elsewhere.
 2. One stylesheet (`static/css/style.css`), no inline styles, no inline scripts (CSP).
-3. Reuse the same component classes (`.card`, `.btn`, `.btn-secondary`, `.alert`, `.chip`, `.bar`) on every page; do not create near-duplicates.
+3. Reuse the same component classes (`.card`, `.btn`, `.btn-secondary`, `.alert`, `.chip`, `.bar`) on every page; do not create near-duplicates. Variants are modifiers of these, not new components: `.alert-neutral` (the info message), `.chip-static` (the read-only chip) and `.is-selected` (a ticked chip, set by `symptoms.js` and by the server when the form is re-shown).
 4. The same wording is used for the same thing everywhere (for example "Saved results", never "History" on another page).
 5. Any new component must be added to this file first.

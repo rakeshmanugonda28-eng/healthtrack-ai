@@ -41,3 +41,7 @@
   <button type="submit" class="btn">Check symptoms</button>
 </form>
 {% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/symptoms.js') }}" defer></script>
+{% endblock %}
