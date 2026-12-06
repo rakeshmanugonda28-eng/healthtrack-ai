@@ -4,25 +4,30 @@ import logging
 import re
 import runpy
 from collections.abc import Callable
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from markupsafe import escape
 from werkzeug.test import TestResponse
 
 from app.config import SECURITY_HEADERS
+from app.db import list_results
 from app.messages import (
     DISCLAIMER,
     ERR_CSRF,
     ERR_INPUT_TOO_LONG,
     ERR_NO_SYMPTOMS,
+    ERR_NOTHING_TO_SAVE,
     ERR_PAGE_NOT_FOUND,
     ERR_PREDICTION_UNAVAILABLE,
+    ERR_SAVE_FAILED,
     ERR_SERVER,
 )
-from app.routes import format_percent
+from app.routes import format_percent, format_timestamp
 from app.services.predictor import PredictionError
 from ml.profiles import SYMPTOMS
 
@@ -451,7 +456,9 @@ def test_csrf_protection_is_on_by_default() -> None:
 # --- security headers, cookies and CSP-safe pages -----------------------------
 
 
-@pytest.mark.parametrize("path", ["/", "/nope", "/results", "/static/css/style.css"])
+@pytest.mark.parametrize(
+    "path", ["/", "/nope", "/results", "/saved", "/static/css/style.css"]
+)
 def test_every_response_carries_the_security_headers(
     client: FlaskClient, path: str
 ) -> None:
@@ -478,6 +485,8 @@ def test_pages_use_no_inline_scripts_styles_or_event_handlers(
     pages = [client.get("/"), _predict(client, "xyzzy"), client.get("/nope")]
     _predict(client, "fever, wobbly")
     pages.append(client.get("/results"))
+    client.post("/results/save")
+    pages.append(client.get("/saved"))
     for response in pages:
         page = _text(response)
         assert "<style" not in page
@@ -560,6 +569,374 @@ def test_an_unhandled_error_shows_a_friendly_500_without_internals(
     assert ERR_SERVER in page
     assert "secret detail" not in page and "Traceback" not in page
     assert any(r.levelno == logging.ERROR for r in caplog.records)
+
+
+# --- saving results and the saved page ----------------------------------------
+
+CARD_TITLE = re.compile(r'<h2 id="saved-\d+"><time datetime="[^"]+">(.*?)</time></h2>')
+CARD = re.compile(r'<article class="card".*?</article>', re.S)
+CHIPS = re.compile(r'<li class="chip chip-static">(.*?)</li>')
+
+INJECTION = "'); DROP TABLE saved_results;--"
+
+
+def _save(client: FlaskClient) -> TestResponse:
+    return client.post("/results/save")
+
+
+def _flash(response: TestResponse) -> list[str]:
+    """Texts of the neutral status messages on a page."""
+    return [
+        " ".join(re.sub(r"<[^>]+>", "", m).split())
+        for m in INFO.findall(_text(response))
+    ]
+
+
+def _stored(app: Flask) -> list[dict[str, Any]]:
+    return list_results(app.config["DATABASE_PATH"])
+
+
+def test_header_links_to_saved_results_on_every_page(client: FlaskClient) -> None:
+    for path in ("/", "/saved", "/nope"):
+        page = _text(client.get(path))
+        assert '<a href="/saved"' in page and ">Saved results</a>" in page
+
+
+def test_the_saved_page_marks_only_its_own_nav_link_as_current(
+    client: FlaskClient,
+) -> None:
+    page = _text(client.get("/saved"))
+    assert page.count('aria-current="page"') == 1
+    assert re.search(r'<a href="/saved" aria-current="page">Saved results</a>', page)
+    assert 'aria-current="page">Check symptoms' not in page
+
+
+def test_results_page_has_a_save_button_in_a_csrf_protected_form(
+    make_app: Callable[..., Flask],
+) -> None:
+    client = make_app(WTF_CSRF_ENABLED=True).test_client()
+    token = CSRF_FIELD.search(_text(client.get("/"))).group(1)
+    client.post("/predict", data={"symptoms_text": "fever", "csrf_token": token})
+    page = _text(client.get("/results"))
+    form = re.search(
+        r'<form method="post" action="/results/save">(.*?)</form>', page, re.S
+    )
+    assert form, "the Save form is missing"
+    assert CSRF_FIELD.search(form.group(1))
+    assert ">Save result</button>" in form.group(1)
+
+
+def test_saving_redirects_to_the_saved_page_with_303(client: FlaskClient) -> None:
+    _predict(client, "fever, cough")
+    response = _save(client)
+    assert response.status_code == 303
+    assert response.headers["Location"] == "/saved"
+
+
+def test_saved_page_is_empty_before_anything_is_saved(client: FlaskClient) -> None:
+    response = client.get("/saved")
+    assert response.status_code == 200
+    assert "No saved results yet." in _text(response)
+    assert "<article" not in _text(response)
+
+
+def test_saved_page_shows_time_symptoms_and_predictions(client: FlaskClient) -> None:
+    _predict(client, "fever, cough, headache")
+    shown_on_results = PERCENTS.findall(_text(client.get("/results")))
+    _save(client)
+    page = _text(client.get("/saved"))
+    [title] = CARD_TITLE.findall(page)
+    assert re.fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d UTC", title)
+    assert CHIPS.findall(page) == ["Fever", "Cough", "Headache"]
+    assert PERCENTS.findall(page) == shown_on_results
+    assert len(shown_on_results) >= 3
+    assert page.count("<progress") == len(shown_on_results)
+
+
+def test_the_newest_saved_result_is_at_the_top(client: FlaskClient) -> None:
+    _predict(client, "fever")
+    _save(client)
+    _predict(client, "burning_urination")
+    _save(client)
+    cards = CARD.findall(_text(client.get("/saved")))
+    assert len(cards) == 2
+    assert "Burning urination" in cards[0] and "Fever" not in cards[0]
+    assert "Fever" in cards[1]
+
+
+def test_saved_results_are_shared_by_every_visitor_and_survive_a_restart(
+    app: Flask, make_app: Callable[..., Flask]
+) -> None:
+    client = app.test_client()
+    _predict(client, "fever, cough")
+    _save(client)
+    other_browser = app.test_client()  # no cookies, no pending result
+    restarted = make_app().test_client()  # a new app on the same database file
+    for visitor in (other_browser, restarted):
+        assert CHIPS.findall(_text(visitor.get("/saved"))) == ["Fever", "Cough"]
+
+
+def test_saved_snapshot_equals_the_server_result_that_was_shown(
+    app: Flask, client: FlaskClient
+) -> None:
+    _predict(client, "fever, cough, wobbly")
+    with client.session_transaction() as session:
+        pending = session["last_result"]
+    _save(client)
+    [entry] = _stored(app)
+    assert entry["symptoms"] == pending["symptoms"] == ["fever", "cough"]
+    assert entry["predictions"] == pending["predictions"]
+
+
+def test_saving_removes_the_pending_result_from_the_session(
+    client: FlaskClient,
+) -> None:
+    _predict(client, "fever")
+    _save(client)
+    with client.session_transaction() as session:
+        assert "last_result" not in session
+    assert client.get("/results").status_code == 303  # nothing left to show
+
+
+def test_saving_twice_does_not_create_a_duplicate(
+    app: Flask, client: FlaskClient
+) -> None:
+    _predict(client, "fever")
+    first, second = _save(client), _save(client)
+    assert first.headers["Location"] == "/saved"
+    assert second.status_code == 303 and second.headers["Location"] == "/"
+    assert len(_stored(app)) == 1
+
+
+def test_refreshing_the_saved_page_does_not_save_again(
+    app: Flask, client: FlaskClient
+) -> None:
+    _predict(client, "fever")
+    _save(client)
+    for _ in range(3):
+        assert client.get("/saved").status_code == 200
+    assert len(_stored(app)) == 1
+
+
+def test_save_with_nothing_pending_redirects_home_with_the_message(
+    app: Flask, client: FlaskClient
+) -> None:
+    response = _save(client)
+    assert response.status_code == 303
+    assert response.headers["Location"] == "/"
+    assert _flash(client.get("/")) == [ERR_NOTHING_TO_SAVE]
+    assert _stored(app) == []
+
+
+def test_the_nothing_to_save_message_is_shown_only_once(client: FlaskClient) -> None:
+    _save(client)
+    assert _flash(client.get("/")) == [ERR_NOTHING_TO_SAVE]
+    assert _flash(client.get("/")) == []
+
+
+def test_after_a_rejected_prediction_there_is_still_nothing_to_save(
+    app: Flask, client: FlaskClient
+) -> None:
+    _predict(client, "xyzzy")
+    assert _save(client).headers["Location"] == "/"
+    assert _stored(app) == []
+
+
+def test_save_does_not_accept_get(client: FlaskClient) -> None:
+    assert client.get("/results/save").status_code == 405
+
+
+def test_save_logs_the_id_and_counts_but_never_the_symptoms(
+    client: FlaskClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    _predict(client, "fever, cough")
+    with caplog.at_level(logging.INFO):
+        _save(client)
+    assert "id=1" in caplog.text and "symptom_count=2" in caplog.text
+    assert "fever" not in caplog.text.lower()
+    assert "influenza" not in caplog.text.lower()
+
+
+# --- tampered requests --------------------------------------------------------
+
+TAMPERED_FIELDS = {
+    "symptoms": ["hacked_symptom"],
+    "symptoms_text": "hacked symptom",
+    "condition": "Fake Disease",
+    "confidence": "1.0",
+    "predictions": '[{"condition": "Fake Disease", "confidence": 1.0}]',
+    "created_at": "1999-01-01T00:00:00+00:00",
+    "id": "999",
+}
+
+
+def test_save_ignores_tampered_form_fields(app: Flask, client: FlaskClient) -> None:
+    _predict(client, "fever, cough")
+    with client.session_transaction() as session:
+        pending = session["last_result"]
+    response = client.post("/results/save", data=TAMPERED_FIELDS)
+    assert response.status_code == 303
+    [entry] = _stored(app)
+    assert entry["symptoms"] == ["fever", "cough"]
+    assert entry["predictions"] == pending["predictions"]
+    assert entry["created_at"].startswith(str(datetime.now(timezone.utc).year))
+    assert entry["id"] == 1
+    page = _text(client.get("/saved"))
+    assert "Fake Disease" not in page and "Hacked" not in page
+
+
+def test_save_ignores_a_tampered_query_string(app: Flask, client: FlaskClient) -> None:
+    _predict(client, "fever")
+    client.post("/results/save?symptoms=hacked&condition=Fake+Disease")
+    assert [e["symptoms"] for e in _stored(app)] == [["fever"]]
+
+
+def test_tampered_fields_cannot_create_a_result_when_nothing_is_pending(
+    app: Flask, client: FlaskClient
+) -> None:
+    response = client.post("/results/save", data=TAMPERED_FIELDS)
+    assert response.status_code == 303 and response.headers["Location"] == "/"
+    assert _stored(app) == []
+
+
+def test_a_forged_session_cookie_cannot_create_a_result(
+    app: Flask, client: FlaskClient
+) -> None:
+    client.set_cookie("session", "forged.cookie.value")
+    response = _save(client)
+    assert response.headers["Location"] == "/"
+    assert _stored(app) == []
+
+
+def test_save_without_a_csrf_token_is_rejected_and_stores_nothing(
+    make_app: Callable[..., Flask],
+) -> None:
+    app = make_app(WTF_CSRF_ENABLED=True)
+    client = app.test_client()
+    token = CSRF_FIELD.search(_text(client.get("/"))).group(1)
+    client.post("/predict", data={"symptoms_text": "fever", "csrf_token": token})
+    response = _save(client)
+    assert response.status_code == 400 and ERR_CSRF in _text(response)
+    assert _stored(app) == []
+    token = CSRF_FIELD.search(_text(client.get("/results"))).group(1)
+    ok = client.post("/results/save", data={"csrf_token": token})
+    assert ok.status_code == 303 and len(_stored(app)) == 1
+
+
+# --- SQL-injection-style and HTML-looking text --------------------------------
+
+
+def test_injection_text_typed_into_the_form_is_never_stored(
+    app: Flask, client: FlaskClient
+) -> None:
+    _predict(client, f"fever, {INJECTION}")
+    _save(client)
+    [entry] = _stored(app)
+    assert entry["symptoms"] == ["fever"]  # unrecognised text is dropped, not saved
+    assert client.get("/saved").status_code == 200
+
+
+def test_injection_style_text_in_a_pending_result_is_stored_and_shown_as_text(
+    app: Flask, client: FlaskClient
+) -> None:
+    nasty = [INJECTION, "<script>alert(1)</script>", '" onmouseover="x']
+    with client.session_transaction() as session:
+        session["last_result"] = {
+            "symptoms": nasty,
+            "unrecognized": [],
+            "predictions": [
+                {"condition": INJECTION, "confidence": 0.5},
+                {"condition": "<b>bold</b>", "confidence": 0.25},
+            ],
+        }
+    assert _save(client).status_code == 303
+    [entry] = _stored(app)
+    assert entry["symptoms"] == nasty  # stored exactly as given
+    assert entry["predictions"][0]["condition"] == INJECTION
+
+    page = _text(client.get("/saved"))
+    assert "<script>alert" not in page and 'onmouseover="x' not in page
+    assert "<b>bold</b>" not in page and "&lt;b&gt;bold&lt;/b&gt;" in page
+    for text in nasty:
+        # Jinja escapes the text; display_name only changes case and underscores.
+        assert str(escape(text.replace("_", " ").capitalize())) in page
+    assert str(escape(INJECTION)) in page
+
+    # The table survived: another save and list still work.
+    _predict(client, "fever")
+    _save(client)
+    assert len(_stored(app)) == 2
+
+
+# --- database failures --------------------------------------------------------
+
+
+def test_a_failed_save_keeps_the_results_and_lets_the_user_retry(
+    app: Flask,
+    client: FlaskClient,
+    db_path: str,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _predict(client, "fever, cough")
+    app.config["DATABASE_PATH"] = str(tmp_path)  # a folder: sqlite cannot open it
+    with caplog.at_level(logging.INFO):
+        response = _save(client)
+    page = _text(response)
+    assert response.status_code == 500
+    assert ERR_SAVE_FAILED in _alert(response)
+    assert len(PERCENTS.findall(page)) == 5  # the results are still on screen
+    assert ">Save result</button>" in page  # and Save can be pressed again
+    assert any(r.levelno == logging.ERROR and r.exc_info for r in caplog.records)
+    assert "fever" not in caplog.text.lower()
+    assert "sqlite" not in page.lower() and "Traceback" not in page
+    assert str(tmp_path) not in page
+
+    app.config["DATABASE_PATH"] = db_path  # the problem is fixed
+    assert _save(client).headers["Location"] == "/saved"
+    assert len(_stored(app)) == 1
+
+
+def test_a_failed_save_stores_nothing_and_keeps_the_pending_result(
+    app: Flask, client: FlaskClient, tmp_path: Path
+) -> None:
+    _predict(client, "fever")
+    app.config["DATABASE_PATH"] = str(tmp_path)
+    _save(client)
+    with client.session_transaction() as session:
+        assert session["last_result"]["symptoms"] == ["fever"]
+
+
+def test_an_unreadable_database_shows_a_friendly_500_on_the_saved_page(
+    app: Flask, client: FlaskClient, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    app.config["DATABASE_PATH"] = str(tmp_path)
+    with caplog.at_level(logging.ERROR):
+        response = client.get("/saved")
+    page = _text(response)
+    assert response.status_code == 500
+    assert ERR_SERVER in page
+    assert "sqlite" not in page.lower() and "Traceback" not in page
+    assert str(tmp_path) not in page
+    assert any(r.levelno == logging.ERROR for r in caplog.records)
+
+
+# --- the timestamp filter -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        ("2026-12-06T19:30:00+00:00", "6 Dec 2026, 19:30 UTC"),
+        ("2026-01-05T09:05:00+00:00", "5 Jan 2026, 09:05 UTC"),
+        ("2026-12-31T23:59:59+00:00", "31 Dec 2026, 23:59 UTC"),
+        ("2026-12-06T19:30:00+05:30", "6 Dec 2026, 14:00 UTC"),
+    ],
+)
+def test_format_timestamp_shows_day_month_year_and_utc_time(
+    stored: str, expected: str
+) -> None:
+    assert format_timestamp(stored) == expected
 
 
 # --- run.py -------------------------------------------------------------------

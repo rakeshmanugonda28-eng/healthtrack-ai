@@ -34,6 +34,9 @@ def test_other_messages_match_documented_text() -> None:
     assert messages.ERR_NOTHING_TO_SAVE == (
         "There is no result to save. Please check your symptoms first."
     )
+    assert messages.ERR_SAVE_FAILED == (
+        "We could not save your result. Please try again."
+    )
     assert messages.DISCLAIMER == (
         "HealthTrack AI is a demonstration project, not medical advice. "
         "Please consult a healthcare provider."

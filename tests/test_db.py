@@ -1,7 +1,7 @@
 """Tests for app/db.py: saving, listing, SQL-injection safety and failures."""
 
+import ast
 import logging
-import re
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
@@ -173,12 +173,26 @@ def test_the_limit_value_cannot_be_used_to_inject_sql(ready_db: str) -> None:
 
 
 def test_sql_is_never_built_with_string_formatting() -> None:
-    source = (APP_DIR / "db.py").read_text(encoding="utf-8")
-    # Each execute() call starts with a plain string literal or the SCHEMA constant.
-    first_arguments = re.findall(r"execute\(\s*(f?\"|\w+)", source)
-    assert first_arguments
-    assert set(first_arguments) <= {'"', "SCHEMA"}
-    assert ".format(" not in source
+    """Every execute() call gets a literal string or the SCHEMA constant.
+
+    Reading the syntax tree (not the text) catches "..." + x, "..." % x,
+    "...".format(x) and f"..." alike: all of them are not plain literals.
+    """
+    tree = ast.parse((APP_DIR / "db.py").read_text(encoding="utf-8"))
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "execute"
+    ]
+    assert len(calls) == 3  # create table, insert, select
+    for call in calls:
+        first = call.args[0]
+        is_literal = isinstance(first, ast.Constant) and isinstance(first.value, str)
+        assert is_literal or (isinstance(first, ast.Name) and first.id == "SCHEMA")
+    # A call that passes values must pass them as the second argument (the ? list).
+    assert sum(len(call.args) == 2 for call in calls) == 2
 
 
 # --- failures -----------------------------------------------------------------
