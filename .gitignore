@@ -1,0 +1,17 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Runtime database (contains saved symptom data) and local secrets
+instance/
+.env
+
+# IDE folders
+.idea/
+.vscode/

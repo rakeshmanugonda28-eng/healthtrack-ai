@@ -57,7 +57,8 @@ healthtrack-ai/
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── .gitignore
-├── .env.example               # SECRET_KEY, DATABASE_PATH, MODEL_PATH (no real values)├── run.py                     # Entry point: python run.py
+├── .env.example               # SECRET_KEY, DATABASE_PATH, MODEL_PATH (no real values)
+├── pytest.ini                 # pythonpath = . so plain `pytest` can import ml and app├── run.py                     # Entry point: python run.py
 ├── docs/
 │   ├── PRD.md  Architecture.md  Rules.md  Phases.md  Design.md
 │   └── Memory.md              # Created when development starts
