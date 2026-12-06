@@ -175,7 +175,7 @@ PROFILES: dict[str, ConditionProfile] = {
     ),
     "Dengue Fever": ConditionProfile(
         core={
-            "fever": 0.95,
+            "fever": 0.90,
             "headache": 0.85,
             "joint_pain": 0.85,
             "body_ache": 0.80,
