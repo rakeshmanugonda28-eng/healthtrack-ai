@@ -1,0 +1,7 @@
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+# E/F: pycodestyle and pyflakes, I: import order, UP: modern syntax, B: likely bugs.
+select = ["E", "F", "I", "UP", "B"]
