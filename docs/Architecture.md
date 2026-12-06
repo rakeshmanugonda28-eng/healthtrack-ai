@@ -174,9 +174,12 @@ Keeping the vocabulary inside the artifact guarantees the app and model never di
 
 | Function | Purpose |
 |---|---|
-| `init_db(db_path)` | Create the table if missing. |
-| `save_result(db_path, symptoms, predictions)` → `int` | Insert one snapshot, return its id. |
-| `list_results(db_path, limit=50)` → `list[dict]` | Newest first. |
+| `init_db(db_path)` | Create the `instance/` folder and the table if missing. |
+| `save_result(db_path, symptoms, predictions)` → `int` | Insert one snapshot (symptom keys and `{condition, confidence}` items, plus the UTC time) and return its id. |
+| `list_results(db_path, limit=SAVED_RESULTS_LIMIT)` → `list[dict]` | Newest first (`ORDER BY id DESC`; ids never tie, unlike second-resolution timestamps). Each dict has `id`, `created_at`, `symptoms` and `predictions` with the JSON already parsed. |
+| `StorageError` | Raised by all three when sqlite3 or the file system fails. It carries no user text (the route picks the message) and chains the original error. The failure is logged once, at ERROR with its stack trace, inside `db.py`. |
+
+Each call opens its own short-lived connection that commits on success, rolls back on error and is always closed.
 
 ### 5.4 `app/routes.py`
 
@@ -184,7 +187,7 @@ See section 7.
 
 ### 5.5 `app/__init__.py`
 
-`create_app(test_config=None)`: load config, set `SECRET_KEY`, enable CSRF, initialise the database, load the model bundle into `app.extensions["model_bundle"]` (on failure: log the error and store `None`), register the blueprint, add security headers (the values live in `config.SECURITY_HEADERS`) and CSRF/404/500 handlers. `run.py` turns debug mode on only when `FLASK_DEBUG=1`. When the model bundle is `None`, the app still starts: the form renders without the checkbox grid (the vocabulary comes from the model), and any prediction attempt shows `ERR_PREDICTION_UNAVAILABLE` with HTTP 503.
+`create_app(test_config=None)`: load config, set `SECRET_KEY`, enable CSRF, initialise the database (if that fails, `StorageError` stops startup, because an app whose saves cannot work should not look healthy), load the model bundle into `app.extensions["model_bundle"]` (on failure: log the error and store `None`), register the blueprint, add security headers (the values live in `config.SECURITY_HEADERS`) and CSRF/404/500 handlers. `run.py` turns debug mode on only when `FLASK_DEBUG=1`. When the model bundle is `None`, the app still starts: the form renders without the checkbox grid (the vocabulary comes from the model), and any prediction attempt shows `ERR_PREDICTION_UNAVAILABLE` with HTTP 503.
 
 ## 6. Database design
 
@@ -265,7 +268,9 @@ The two assignment messages are also asserted as **string literals** in tests, s
 | Setting | Source | Default |
 |---|---|---|
 | `SECRET_KEY` | env var, read by `get_secret_key()` | If unset, a random key is generated at startup and a warning is logged. There is never a hard-coded secret. Environment variables are read from the shell; a `.env` file is not loaded automatically (no `python-dotenv`). |
-| `DATABASE_PATH` | env var | `instance/healthtrack.db` |
+| `DATABASE_PATH` | env var (absolute, or relative to the project root; an empty value falls back to the default) | `instance/healthtrack.db` |
+| `SAVED_RESULTS_LIMIT` | constant | 50 |
+| `MIN_DISPLAY_PERCENT`, `MAX_DISPLAY_PERCENT` | constants | 0.1 and 99.9 (the `<0.1%` and `>99.9%` display rules) |
 | `MODEL_PATH` | env var | `models/model.joblib` |
 | `TOP_K` | constant | 5 |
 | `MAX_INPUT_CHARS` | constant | 500 |

@@ -7,7 +7,8 @@ from flask import Flask, Response, render_template
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.exceptions import HTTPException
 
-from app.config import MODEL_PATH, SECURITY_HEADERS, get_secret_key
+from app.config import DATABASE_PATH, MODEL_PATH, SECURITY_HEADERS, get_secret_key
+from app.db import init_db
 from app.messages import DISCLAIMER, ERR_CSRF, ERR_PAGE_NOT_FOUND, ERR_SERVER
 from app.routes import bp
 from app.services.predictor import (
@@ -74,12 +75,16 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         MODEL_PATH=str(MODEL_PATH),
+        DATABASE_PATH=str(DATABASE_PATH),
     )
     app.config.update(test_config or {})
     if not app.config.get("SECRET_KEY"):
         app.config["SECRET_KEY"] = get_secret_key()
 
     CSRFProtect(app)
+    # Fail fast: if the database cannot be created, StorageError stops startup
+    # with the logged cause, rather than starting an app whose saves cannot work.
+    init_db(app.config["DATABASE_PATH"])
     # None when the model could not be loaded; routes then answer with 503.
     app.extensions["model_bundle"] = _load_model(app.config["MODEL_PATH"])
     # Symptom labels come from display_name(), never hand-typed in templates.

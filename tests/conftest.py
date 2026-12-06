@@ -1,6 +1,7 @@
 """Shared pytest fixtures."""
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -27,14 +28,33 @@ def model_bundle() -> ModelBundle:
 
 
 @pytest.fixture
-def make_app() -> Callable[..., Flask]:
+def db_path(tmp_path: Path) -> str:
+    """A fresh database file in a temporary folder (deleted by pytest later)."""
+    return str(tmp_path / "test.db")
+
+
+@pytest.fixture(autouse=True)
+def _never_touch_the_real_database(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Point the default database path at a temporary file for every test.
+
+    Tests that call create_app() without a DATABASE_PATH (for example the
+    run.py test) would otherwise create instance/healthtrack.db (Rules.md
+    section 6: tests never touch it).
+    """
+    monkeypatch.setattr("app.DATABASE_PATH", tmp_path / "default.db")
+
+
+@pytest.fixture
+def make_app(db_path: str) -> Callable[..., Flask]:
     """Return a factory, so a test can build an app inside its own body.
 
     Building inside the test means the app's startup logs are captured by caplog.
     """
 
     def build(**overrides: Any) -> Flask:
-        return create_app({**TEST_CONFIG, **overrides})
+        return create_app({**TEST_CONFIG, "DATABASE_PATH": db_path, **overrides})
 
     return build
 

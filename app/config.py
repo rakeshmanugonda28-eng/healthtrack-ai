@@ -26,6 +26,15 @@ MAX_SYMPTOM_CHARS = 50
 # default argument) so that an empty MODEL_PATH= line falls back to the default.
 MODEL_PATH = BASE_DIR / (os.environ.get("MODEL_PATH") or "models/model.joblib")
 
+# The SQLite file for saved results; same path rules as MODEL_PATH. The default
+# lives in instance/, which is gitignored because it holds symptom data.
+DATABASE_PATH = BASE_DIR / (
+    os.environ.get("DATABASE_PATH") or "instance/healthtrack.db"
+)
+
+# How many saved results the /saved page lists (newest first).
+SAVED_RESULTS_LIMIT = 50
+
 # Sent on every response (Rules.md section 5, item 8). The CSP allows only our
 # own files, which is why pages use no inline scripts or styles.
 SECURITY_HEADERS = {
