@@ -1,13 +1,16 @@
 """Tests for the offline ML pipeline: profiles, dataset generation and training."""
 
 import json
+import logging
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import joblib
 import pandas as pd
 import pytest
 
+from ml import generate_dataset
+from ml import train as train_module
 from ml.generate_dataset import (
     DATASET_PATH,
     ROWS_PER_CONDITION,
@@ -226,3 +229,34 @@ def test_committed_model_matches_vocabulary_and_conditions() -> None:
     artifact = joblib.load(MODEL_PATH)
     assert artifact["symptoms"] == list(SYMPTOMS)
     assert sorted(artifact["conditions"]) == sorted(CONDITIONS)
+
+
+# --- command-line entry points (python -m ml.generate_dataset / ml.train) -----
+
+
+def test_generate_dataset_command_writes_the_dataset_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(
+        generate_dataset, "write_dataset", lambda *a, **k: calls.append("written")
+    )
+    generate_dataset.main()
+    assert calls == ["written"]
+
+
+def test_train_command_trains_once_and_logs_a_summary(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake: dict[str, Any] = {
+        "cv_comparison": {"BernoulliNB": {"mean_accuracy": 0.9, "std_accuracy": 0.01}},
+        "selected_model": "BernoulliNB",
+        "test": {"accuracy": 0.8, "top3_accuracy": 0.95, "macro_f1": 0.75},
+    }
+    runs: list[int] = []
+    monkeypatch.setattr(train_module, "train", lambda: runs.append(1) or fake)
+    with caplog.at_level(logging.INFO):
+        train_module.main()
+    assert runs == [1]
+    assert "Selected: BernoulliNB" in caplog.text
+    assert "Test accuracy 0.8000 | top-3 0.9500 | macro-F1 0.7500" in caplog.text

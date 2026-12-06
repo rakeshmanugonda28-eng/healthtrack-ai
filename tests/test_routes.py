@@ -1054,3 +1054,14 @@ def test_debug_mode_is_on_only_when_flask_debug_is_1(
         monkeypatch.setenv("FLASK_DEBUG", flask_debug)
     runpy.run_path(str(RUN_PY), run_name="__main__")
     assert seen["debug"] is expected
+
+
+def test_importing_run_py_does_not_start_a_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def must_not_run(self: Flask, **kwargs: Any) -> None:
+        raise AssertionError("importing run.py must not start the server")
+
+    monkeypatch.setattr(Flask, "run", must_not_run)
+    namespace = runpy.run_path(str(RUN_PY), run_name="run")  # not "__main__"
+    assert isinstance(namespace["flask_app"], Flask)

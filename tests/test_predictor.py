@@ -194,6 +194,27 @@ def test_load_model_bundle_rejects_an_unexpected_structure(
         load_model_bundle(path)
 
 
+class NoProbabilityModel:
+    """Stand-in model with matching classes but no predict_proba."""
+
+    classes_ = ["A", "B"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("model", NoProbabilityModel()), ("symptoms", []), ("conditions", [])],
+)
+def test_load_model_bundle_rejects_an_incomplete_artifact(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    artifact = joblib.load(MODEL_PATH)
+    artifact[field] = value
+    path = tmp_path / "model.joblib"
+    joblib.dump(artifact, path)
+    with pytest.raises(ModelUnavailableError, match="incomplete"):
+        load_model_bundle(path)
+
+
 def test_load_model_bundle_rejects_classes_that_do_not_match_conditions(
     tmp_path: Path,
 ) -> None:
