@@ -40,6 +40,7 @@ These rules bind the AI agent (and the human) for the whole project. If a rule b
 - User-facing text lives **only** in `app/messages.py` (and templates for static page copy). Never repeat the assignment's two message strings in application code; the only other place they appear is the guard test in `tests/` that asserts the exact literals.
 - Magic numbers live in `app/config.py` or `ml/` constants.
 - Imports order: standard library, third-party, local.
+- **Exception: `ml/train.py`.** It is written as one top-to-bottom script with numbered steps so the training flow can be read in one pass. Its `train()` function is longer than 30 lines, it has no type hints, and some numbers (0.2, 5, 3, 4) are written in place instead of named constants. Behaviour is covered by `tests/test_ml_pipeline.py`.
 
 ## 4. Error handling and logging
 
