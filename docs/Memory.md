@@ -2,7 +2,7 @@
 
 ## Status snapshot
 Current phase: 5 (complete except the human's own tasks: demo video, publishing, submitting) | Last updated: 2026-12-06 23:10 | Branch/last commit: main / 8ff7d92 docs: add phase 5 notes and decisions (tagged `phase-5`; the `docs: refresh Memory.md after history rewrite` commit follows it; see `git log`)
-Overall: All five phases are built. A working, secured Flask app (form, validation, results with confidence bars, saving to SQLite, saved-results page, friendly errors, CSRF, security headers, request-size limit), a complete README with screenshots, and a fresh-clone test that passed on Python 3.13.7 and 3.11.2. 274 tests pass. Nothing has been pushed; there is no remote.
+Overall: All five phases are built. A working, secured Flask app (form, validation, results with confidence bars, saving to SQLite, saved-results page, friendly errors, CSRF, security headers, request-size limit), a complete README with screenshots, and a fresh-clone test that passed on Python 3.13.7 and 3.11.2. 274 tests pass. The repository is on GitHub (remote `origin`): https://github.com/rakeshmanugonda28-eng/healthtrack-ai.
 
 ## Phase checklist
 - [x] Phase 0 Documentation  - [x] Phase 1 Setup, dataset, training  - [x] Phase 2 Prediction service  - [x] Phase 3 Flask app  - [x] Phase 4 Save results  - [x] Phase 5 Hardening and README (demo video and publishing: human)
@@ -34,7 +34,7 @@ Overall: All five phases are built. A working, secured Flask app (form, validati
 
 ## Pending tasks
 - Human: review Phase 5 (explanation given in chat) and read the code, starting with `app/__init__.py`, `tests/test_security.py` and `README.md`.
-- Human: record the demo video (outline in `Phases.md`), create the public GitHub repository and push `main` and the tags (commands in the Phase 5 message), submit before Tue 8 Dec 2026, 12:00 IST.
+- Human: record the demo video (outline in `Phases.md`), check that the GitHub repository is public and holds the latest `main`, submit before Tue 8 Dec 2026, 12:00 IST.
 - Human: decide whether to add a sentence to the README's AI usage section about what you personally reviewed (the log below does not record it, so the README does not claim it).
 
 ## Decisions (with why)
@@ -182,12 +182,12 @@ Overall: All five phases are built. A working, secured Flask app (form, validati
 | Claude Code (Claude Sonnet 5.5) | The git operations across all phases: the commits, the tags `phase-1` to `phase-5`, and rewriting the commit author name on `main` before the first push (D-036) | Human specified the author name and email, asked for a backup branch before each rewrite, and asked that nothing be pushed. |
 | Claude Code (Claude Sonnet 5.5) | 2026-12-07: refactor of `ml/train.py` into numbered steps, with no behaviour change (regenerated dataset, model and metrics byte-identical to the committed files; 274 tests pass) | Human specified the eight steps, the names and rules to keep and the byte-identical check. Human review of the new code is not recorded yet. |
 | Claude Code (Claude Sonnet 5.5) | 2026-12-07: second pass on `ml/train.py`, in the flat numbered-step style of `train_simple.py` (a local learning script, not committed), with the same outputs byte for byte and 274 tests passing. `train()` is now much longer than the about-30-lines guideline in `Rules.md` section 3, because that style keeps all the steps in one function | Human asked for the style, the same names and rules and the byte-identical check. Human review of the new code is not recorded yet. |
-| Claude chat assistant (draft) and Claude Code (applied, committed) | `ml/train.py`, rewritten after Phase 5 into a shorter version with numbered steps | Human asked for the simpler layout and chose to keep it. Checked: model.joblib and metrics.json byte-identical (same SHA-256), 274 tests pass, ruff clean. |
+| Claude chat assistant (draft) and Claude Code (applied, committed) | `ml/train.py`, rewritten after Phase 5 into a shorter version with numbered steps | Human asked for the simpler layout, chose to keep it, and ran `python -m ml.train` and saw the expected output. Claude Code checked: model.joblib and metrics.json byte-identical (same SHA-256), 274 tests pass, ruff clean. |
 
 ## Next steps
 1. Human: read the Phase 5 explanation, then the code (`app/__init__.py`, `tests/test_security.py`, `README.md`), and run `pytest`, `python run.py` and the three demo inputs yourself.
 2. Human: rehearse and record the demo video (outline in `Phases.md`; webcam on, at most 10 minutes and 250 MB).
-3. Human: create the public GitHub repository `rakeshmanugonda28-eng/healthtrack-ai` and push `main` and the five tags (commands in the Phase 5 message). Do not push the branches `backup-before-name-change` and `backup-before-author-rewrite` (D-036).
+3. Human: check that the GitHub repository `rakeshmanugonda28-eng/healthtrack-ai` is public and holds the latest `main`. Do not push the branches `backup-before-name-change` and `backup-before-author-rewrite` (D-036).
 4. Human: submit before Tue 8 Dec 2026, 12:00 IST (hard deadline 6:27 PM IST).
 5. Not done, on purpose (all listed in the README under Limitations and future work): the simultaneous double-save gap (D-027), accounts and delete, production serving with HTTPS, calibrated probabilities and real data, CI.
 6. There are no further phases. Do not start new work without a new instruction from the human.
