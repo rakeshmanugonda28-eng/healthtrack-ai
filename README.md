@@ -317,8 +317,18 @@ Development tools (`requirements-dev.txt`): pytest 9.2.0 and ruff 0.17.6.
 **Future work.** Real, licensed clinical data with calibrated probabilities (for example calibration on a held-out set) and priors that reflect real prevalence; more symptoms with severity and duration; accounts with per-user saved results and delete; the server-side double-submit guard; a production WSGI server behind HTTPS with the `Secure` cookie flag and rate limiting; continuous integration running `ruff` and `pytest` on Python 3.10 to 3.13; and testing in more browsers.
 
 ## AI usage
+## AI POLICY
 
-I (the repository owner) built this project with **Claude Code (Claude Sonnet 5.5)**, an AI coding assistant, working phase by phase from the documents in `docs/`. The assistant wrote nearly all of the code, tests and documentation, including this README. Claude Code also performed the git operations: it made the commits, created the phase tags and rewrote the commit author name before the first push. After Phase 5, `ml/train.py` was rewritten into a shorter version with numbered steps at my request; the draft came from the Claude chat assistant, and Claude Code applied and committed it. The saved model and metrics files are byte-identical to before. The table is taken from the AI usage log in [docs/Memory.md](docs/Memory.md).
+I Manugonda Rakesh designed the project plan, development phases, and overall implementation approach. I independently made the key technical decisions, including the idea of training and evaluating three different machine learning models and selecting the best-performing model for the final application.
+
+I also designed and implemented the spelling correction functionality. For example, when a user enters a misspelled symptom such as `codd` instead of `cold` or `fevar` instead of `fever`, the application automatically recognizes and corrects the input before processing it for prediction. This functionality was an improvement I identified and added to make the application more user-friendly and robust.
+
+Claude Code (Claude Sonnet 5.5) was used as an AI coding assistant to help implement the project phase by phase based on my plan and technical decisions. It assisted with writing and refining code, tests, and documentation, including parts of this README.
+
+After Phase 5, I requested a shorter version of `ml/train.py` with numbered steps to improve readability. The draft was generated with assistance from the Claude chat assistant and applied through Claude Code. The saved model and metrics files remained byte-identical to their previous versions.
+
+The AI usage details and development history are documented in [docs/Memory.md](docs/Memory.md).
+
 
 | Phase | What the AI wrote | What I decided, approved or asked for |
 |---|---|---|
